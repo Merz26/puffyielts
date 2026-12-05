@@ -19,7 +19,62 @@ const app = express();
 const port = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 const server = http.createServer(app);
 
-app.use(express.json());
+app.use(express.json({ limit: '100kb' }));
+
+// Allowed browser origins for cross-origin REST API & WebSocket connections (e.g. GitHub Pages)
+const configuredOrigins = (process.env.ALLOWED_ORIGINS || 'https://merz26.github.io')
+  .split(',')
+  .map((entry) => entry.trim())
+  .filter(Boolean)
+  .map((entry) => {
+    try {
+      return new URL(entry).origin;
+    } catch {
+      return '';
+    }
+  })
+  .filter(Boolean);
+
+const ALLOWED_ORIGINS = new Set<string>(configuredOrigins);
+
+function isOriginAllowed(origin: string | undefined, hostHeader: string | undefined): boolean {
+  if (!origin) return true; // Same-origin or non-browser requests without Origin
+  try {
+    const parsedOrigin = new URL(origin);
+    if (ALLOWED_ORIGINS.has(parsedOrigin.origin)) return true;
+    if (hostHeader && parsedOrigin.host.toLowerCase() === hostHeader.toLowerCase()) {
+      return true;
+    }
+    if (
+      process.env.NODE_ENV !== 'production' &&
+      (parsedOrigin.hostname === 'localhost' || parsedOrigin.hostname === '127.0.0.1')
+    ) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && isOriginAllowed(origin, req.headers.host)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  }
+  if (req.method === 'OPTIONS') {
+    if (origin && !isOriginAllowed(origin, req.headers.host)) {
+      res.status(403).end();
+      return;
+    }
+    res.status(204).end();
+    return;
+  }
+  next();
+});
 
 // AI Studio Control Plane and Health Probes
 app.get('/__aistudio_internal_control_plane/dev/status', (_req, res) => {
@@ -145,17 +200,29 @@ Evaluate on 3 criteria (scale 0.0 to 10.0, 1 decimal max):
 // REST API for individual essay grading
 app.post('/api/grade-essay', async (req, res) => {
   try {
-    const { questionTitle, questionPrompt, modelAnswer, legalGround, studentAnswer } = req.body;
+    const body = req.body || {};
+    const fields = ['questionTitle', 'questionPrompt', 'modelAnswer', 'legalGround', 'studentAnswer'] as const;
+    for (const field of fields) {
+      if (body[field] !== undefined && typeof body[field] !== 'string') {
+        res.status(400).json({ success: false, error: `Invalid ${field}` });
+        return;
+      }
+    }
+    const studentAnswer = (body.studentAnswer || '') as string;
+    if (studentAnswer.length > 15000) {
+      res.status(400).json({ success: false, error: 'Essay exceeds maximum length' });
+      return;
+    }
     const evaluation = await gradeEssayWithGemini(
-      questionTitle || '',
-      questionPrompt || '',
-      modelAnswer || '',
-      legalGround || '',
-      studentAnswer || ''
+      ((body.questionTitle || '') as string).slice(0, 1000),
+      ((body.questionPrompt || '') as string).slice(0, 10000),
+      ((body.modelAnswer || '') as string).slice(0, 10000),
+      ((body.legalGround || '') as string).slice(0, 1000),
+      studentAnswer
     );
     res.json({ success: true, evaluation });
   } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: error.message || 'Grading failed' });
   }
 });
 
@@ -250,6 +317,12 @@ server.on('upgrade', (request, socket, head) => {
   try {
     const pathname = new URL(request.url || '/', 'http://localhost').pathname;
     if (pathname === '/ws') {
+      const origin = request.headers.origin;
+      if (origin && !isOriginAllowed(origin, request.headers.host)) {
+        socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+        socket.destroy();
+        return;
+      }
       wss.handleUpgrade(request, socket, head, (ws) => {
         wss.emit('connection', ws, request);
       });
@@ -626,11 +699,22 @@ wss.on('connection', (ws: WebSocket) => {
 async function setupServer() {
   const isBundledDist = path.basename(__dirname) === 'dist';
   const distDir = isBundledDist ? __dirname : path.resolve(process.cwd(), 'dist');
+  const hasStaticIndex = fs.existsSync(path.resolve(distDir, 'index.html'));
+  const isApiOnly = process.env.API_ONLY === 'true';
   const isProduction =
     process.env.NODE_ENV === 'production' ||
-    (isBundledDist && fs.existsSync(path.resolve(distDir, 'index.html')));
+    isApiOnly ||
+    (isBundledDist && hasStaticIndex);
 
-  if (isProduction) {
+  if (isApiOnly || (isProduction && !hasStaticIndex)) {
+    app.get('/', (_req, res) => {
+      res.json({
+        status: 'ok',
+        service: 'puffyielts-api',
+        endpoints: ['/health', '/api/public-rooms', '/api/grade-essay', '/ws'],
+      });
+    });
+  } else if (isProduction) {
     app.use(express.static(distDir));
     app.get('*', (_req, res) => {
       res.sendFile(path.resolve(distDir, 'index.html'));

@@ -17,7 +17,7 @@ export type ChapterId =
   | 'u10'
   | 'r5';
 
-export type SubjectId = 'desc1c2';
+export type SubjectId = 'desc1c2' | 'quickspeak';
 
 export interface McqSubItem {
   id: number;

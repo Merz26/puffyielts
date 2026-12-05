@@ -24,6 +24,7 @@ import { DESC1C2_CHAPTERS, DESC1C2_QUESTIONS } from '../../data/desC1C2Data';
 import { UserStudyData, AVATAR_OPTIONS } from '../../utils/storage';
 import { isContentDuplicatedInTitle, stripQuestionNumberPrefix } from '../../utils/questionUtils';
 import { ExerciseBody } from '../common/ExerciseBody';
+import { getApiUrl, getWebSocketUrl, isStaticPagesWithoutBackend } from '../../utils/backendConfig';
 import confetti from 'canvas-confetti';
 
 export function extractRoomCode(raw: string): string {
@@ -192,9 +193,12 @@ export const MultiplayerLobby: React.FC<MultiplayerProps> = ({
     'user_' + Math.random().toString(36).substring(2, 8)
   ).current;
 
+  const missingBackendOnPages = isStaticPagesWithoutBackend();
+
   const fetchPublicRooms = async () => {
+    if (missingBackendOnPages) return;
     try {
-      const res = await fetch('/api/public-rooms');
+      const res = await fetch(getApiUrl('/api/public-rooms'));
       const data = await res.json();
       if (data.rooms) {
         setPublicRooms(data.rooms);
@@ -205,14 +209,20 @@ export const MultiplayerLobby: React.FC<MultiplayerProps> = ({
   };
 
   useEffect(() => {
+    if (missingBackendOnPages) return;
     fetchPublicRooms();
     const interval = setInterval(fetchPublicRooms, 5000);
     return () => clearInterval(interval);
-  }, []);
+  }, [missingBackendOnPages]);
 
   useEffect(() => {
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${protocol}//${window.location.host}/ws`;
+    if (missingBackendOnPages) {
+      setErrorMessage(
+        'Đấu nhóm Realtime cần kết nối máy chủ Node. Hãy đặt biến VITE_API_BASE_URL trong GitHub Repository Variables (Settings → Secrets and variables → Actions → Variables) tới URL máy chủ Node đã triển khai.'
+      );
+      return;
+    }
+    const wsUrl = getWebSocketUrl('/ws');
     const ws = new WebSocket(wsUrl);
     socketRef.current = ws;
 

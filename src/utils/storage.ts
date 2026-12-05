@@ -45,6 +45,14 @@ function getSubjectKey(_subject: SubjectId): string {
 }
 
 export function getActiveSubject(): SubjectId {
+  try {
+    const saved = localStorage.getItem(ACTIVE_SUBJECT_KEY);
+    if (saved === 'quickspeak' || saved === 'desc1c2') {
+      return saved;
+    }
+  } catch (e) {
+    console.error(e);
+  }
   return 'desc1c2';
 }
 

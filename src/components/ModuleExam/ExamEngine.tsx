@@ -25,6 +25,7 @@ import {
   stripQuestionNumberPrefix,
 } from '../../utils/questionUtils';
 import { ExerciseBody } from '../common/ExerciseBody';
+import { getApiUrl } from '../../utils/backendConfig';
 import confetti from 'canvas-confetti';
 import {
   DEFAULT_SHORTCUT_CONFIG,
@@ -340,7 +341,7 @@ export const ExamEngine: React.FC<ExamEngineProps> = ({
 
       if (studentText.trim()) {
         try {
-          const res = await fetch('/api/grade-essay', {
+          const res = await fetch(getApiUrl('/api/grade-essay'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({

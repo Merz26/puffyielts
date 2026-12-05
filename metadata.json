@@ -1,6 +1,6 @@
 {
   "name": "Nền tảng Ôn luyện Pháp luật Sở hữu trí tuệ",
   "description": "Nền tảng ôn luyện chuyên sâu Luật Sở hữu trí tuệ Việt Nam: Học bài theo chương, Luyện thi tùy biến, Đấu nhóm Realtime có chấm tự luận AI Gemini, Tra cứu thời hạn và Án lệ tranh chấp.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

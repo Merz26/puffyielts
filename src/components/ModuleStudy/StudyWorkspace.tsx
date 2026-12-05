@@ -25,6 +25,7 @@ import {
   stripQuestionNumberPrefix,
 } from '../../utils/questionUtils';
 import { ExerciseBody } from '../common/ExerciseBody';
+import { getApiUrl } from '../../utils/backendConfig';
 import { AppSettings, DEFAULT_APP_SETTINGS } from '../../utils/settingsStorage';
 import {
   DEFAULT_SHORTCUT_CONFIG,
@@ -520,7 +521,7 @@ export const StudyWorkspace: React.FC<StudyWorkspaceProps> = ({
     if (!essayText.trim()) return;
     setIsGrading(true);
     try {
-      const res = await fetch('/api/grade-essay', {
+      const res = await fetch(getApiUrl('/api/grade-essay'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -4,6 +4,7 @@ import { StudyWorkspace } from './components/ModuleStudy/StudyWorkspace';
 import { ExamEngine } from './components/ModuleExam/ExamEngine';
 import { MultiplayerLobby } from './components/ModuleMultiplayer/MultiplayerLobby';
 import { ReviewCenter } from './components/ModuleReview/ReviewCenter';
+import { QuickSpeakWorkspace } from './components/ModuleQuickSpeak/QuickSpeakWorkspace';
 import { SubjectId } from './types';
 import { getInitialStudyData, saveStudyData, UserStudyData, getActiveSubject, saveActiveSubject } from './utils/storage';
 import { AppSettings, getAppSettings, saveAppSettings } from './utils/settingsStorage';
@@ -26,7 +27,10 @@ function parseUrlNavigation(): {
     const searchParams = new URLSearchParams(window.location.search);
     const hash = window.location.hash || '';
 
-    const sub: SubjectId = getActiveSubject();
+    let sub: SubjectId = getActiveSubject();
+    const urlSub = (searchParams.get('subject') || searchParams.get('course') || '').toLowerCase();
+    if (urlSub === 'quickspeak') sub = 'quickspeak';
+    else if (urlSub === 'desc1c2') sub = 'desc1c2';
 
     // Check room code in query params (?room=... or ?r=... or ?join=...)
     let room = searchParams.get('room') || searchParams.get('r') || searchParams.get('join');
@@ -92,8 +96,9 @@ export default function App() {
   }, [studyData, activeSubject]);
 
   useEffect(() => {
-    document.title = `${PAGE_LABELS[activeTab]} - tôi là con bò, sáng phải rống; bạn là sv ftu, sống phải ráng`;
-  }, [activeTab]);
+    const label = activeSubject === 'quickspeak' ? 'QuickSpeak' : PAGE_LABELS[activeTab];
+    document.title = `${label} - tôi là con bò, sáng phải rống; bạn học tiếng anh, sống phải ráng`;
+  }, [activeTab, activeSubject]);
 
   // Sync navigation on browser back/forward or URL state changes
   useEffect(() => {
@@ -133,11 +138,16 @@ export default function App() {
 
   const handleTabChange = useCallback(
     (tab: 'study' | 'exam' | 'multiplayer' | 'review') => {
+      const targetSubject: SubjectId = activeSubject === 'quickspeak' ? 'desc1c2' : activeSubject;
+      if (targetSubject !== activeSubject) {
+        saveActiveSubject(targetSubject);
+        setActiveSubject(targetSubject);
+      }
       setActiveTab(tab);
       try {
         const url = new URL(window.location.href);
         url.searchParams.set('tab', tab);
-        url.searchParams.set('subject', activeSubject);
+        url.searchParams.set('subject', targetSubject);
         if (tab !== 'multiplayer') {
           url.searchParams.delete('room');
           url.searchParams.delete('r');
@@ -228,47 +238,53 @@ export default function App() {
       />
 
       <main className="flex-1">
-        {activeTab === 'study' && (
-          <StudyWorkspace
-            studyData={studyData}
-            onUpdateStudyData={setStudyData}
-            activeSubject={activeSubject}
-            settings={settings}
-            onUpdateSettings={handleUpdateSettings}
-            shortcutConfig={shortcutConfig}
-            isModalOpen={isAnyModalOpen}
-          />
-        )}
+        {activeSubject === 'quickspeak' ? (
+          <QuickSpeakWorkspace isParentModalOpen={isAnyModalOpen} />
+        ) : (
+          <>
+            {activeTab === 'study' && (
+              <StudyWorkspace
+                studyData={studyData}
+                onUpdateStudyData={setStudyData}
+                activeSubject={activeSubject}
+                settings={settings}
+                onUpdateSettings={handleUpdateSettings}
+                shortcutConfig={shortcutConfig}
+                isModalOpen={isAnyModalOpen}
+              />
+            )}
 
-        {activeTab === 'exam' && (
-          <ExamEngine
-            studyData={studyData}
-            onUpdateStudyData={setStudyData}
-            activeSubject={activeSubject}
-            shortcutConfig={shortcutConfig}
-            isModalOpen={isAnyModalOpen}
-            onExamStatusChange={setExamStatus}
-          />
-        )}
+            {activeTab === 'exam' && (
+              <ExamEngine
+                studyData={studyData}
+                onUpdateStudyData={setStudyData}
+                activeSubject={activeSubject}
+                shortcutConfig={shortcutConfig}
+                isModalOpen={isAnyModalOpen}
+                onExamStatusChange={setExamStatus}
+              />
+            )}
 
-        {activeTab === 'multiplayer' && (
-          <MultiplayerLobby
-            studyData={studyData}
-            onUpdateStudyData={setStudyData}
-            initialRoomCode={initialRoomCode}
-            onClearRoomCode={() => setInitialRoomCode(null)}
-            activeSubject={activeSubject}
-          />
-        )}
+            {activeTab === 'multiplayer' && (
+              <MultiplayerLobby
+                studyData={studyData}
+                onUpdateStudyData={setStudyData}
+                initialRoomCode={initialRoomCode}
+                onClearRoomCode={() => setInitialRoomCode(null)}
+                activeSubject={activeSubject}
+              />
+            )}
 
-        {activeTab === 'review' && (
-          <ReviewCenter
-            studyData={studyData}
-            onUpdateStudyData={setStudyData}
-            subTab={reviewSubTab}
-            setSubTab={setReviewSubTab}
-            activeSubject={activeSubject}
-          />
+            {activeTab === 'review' && (
+              <ReviewCenter
+                studyData={studyData}
+                onUpdateStudyData={setStudyData}
+                subTab={reviewSubTab}
+                setSubTab={setReviewSubTab}
+                activeSubject={activeSubject}
+              />
+            )}
+          </>
         )}
       </main>
     </div>

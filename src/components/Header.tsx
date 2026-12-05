@@ -44,7 +44,10 @@ interface HeaderProps {
 
 const SUBJECT_META: Record<SubjectId, { code: string; name: string }> = {
   desc1c2: { code: 'DesC1&C2', name: 'Destination C1 & C2: Grammar & Vocabulary' },
+  quickspeak: { code: 'QuickSpeak', name: 'IELTS Speaking Forecast 2026 Studio' },
 };
+
+const SUBJECT_LIST: SubjectId[] = ['desc1c2', 'quickspeak'];
 
 export const Header: React.FC<HeaderProps> = ({
   activeTab,
@@ -54,7 +57,7 @@ export const Header: React.FC<HeaderProps> = ({
   studyData,
   onUpdateProfile,
   activeSubject,
-  onSelectSubject: _onSelectSubject,
+  onSelectSubject,
   settings,
   onUpdateSettings,
   shortcutConfig = DEFAULT_SHORTCUT_CONFIG,
@@ -174,9 +177,9 @@ export const Header: React.FC<HeaderProps> = ({
       >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Desktop & Mobile Primary Row */}
-        <div className="flex items-center justify-between gap-6 h-14 sm:h-16">
+        <div className="flex items-center justify-between md:grid md:grid-cols-[1fr_auto_1fr] md:items-center gap-4 lg:gap-6 h-14 sm:h-16">
           {/* Zone 1: Brand Wordmark + Course Switcher */}
-          <div className="relative shrink-0" ref={logoDropdownRef}>
+          <div className="relative shrink-0 justify-self-start" ref={logoDropdownRef}>
             <button
               type="button"
               onClick={() => setShowSubjectMenu((prev) => !prev)}
@@ -201,30 +204,63 @@ export const Header: React.FC<HeaderProps> = ({
                 aria-label="Danh sách môn học"
                 className="absolute left-0 mt-2 w-72 bg-[var(--surface-primary)] rounded-xl border border-[var(--border-hairline)] shadow-[0_10px_28px_rgba(15,23,42,0.08)] py-1.5 z-50"
               >
-                <div
-                  role="option"
-                  aria-selected={false}
-                  className="px-4 py-3 text-left type-sm font-medium text-[var(--ink-muted)] select-none"
-                >
+                {SUBJECT_LIST.map((subjectId) => {
+                  const isSelected = activeSubject === subjectId;
+                  const meta = SUBJECT_META[subjectId];
+                  return (
+                    <button
+                      key={subjectId}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      onClick={() => {
+                        onSelectSubject(subjectId);
+                        setShowSubjectMenu(false);
+                      }}
+                      className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors duration-150 ease-out cursor-pointer ${
+                        isSelected
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)]'
+                          : 'text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="type-sm font-semibold truncate">{meta.code}</div>
+                        <div className="text-xs text-[var(--ink-muted)] truncate mt-0.5">
+                          {meta.name}
+                        </div>
+                      </div>
+                      {isSelected && <Check className="w-4 h-4 shrink-0 text-[var(--accent-primary)]" />}
+                    </button>
+                  );
+                })}
+                <div className="mt-1 pt-2 pb-1.5 px-4 border-t border-[var(--border-hairline)] text-xs font-medium text-[var(--ink-muted)] select-none">
                   More to come
                 </div>
               </div>
             )}
           </div>
 
-          {/* Zone 2: Desktop Single-Line Navigation Links */}
-          <nav aria-label="Điều hướng chính" className="hidden md:flex items-center gap-7 h-full">
+          {/* Zone 2: Desktop Single-Line Navigation Links (dead-centered so subject width changes never shift tabs) */}
+          <nav
+            aria-label="Điều hướng chính"
+            className="hidden md:flex items-center justify-self-center gap-7 lg:gap-8 h-full"
+          >
             <button
               type="button"
               onClick={() => setActiveTab('study')}
-              className={`relative h-full flex items-center type-body whitespace-nowrap shrink-0 transition-colors duration-200 ease-out ${
-                activeTab === 'study'
+              className={`relative h-full flex items-center type-body whitespace-nowrap shrink-0 transition-colors duration-200 ease-out cursor-pointer ${
+                activeSubject === 'desc1c2' && activeTab === 'study'
                   ? 'text-[var(--ink-primary)] font-semibold'
                   : 'text-[var(--ink-muted)] font-medium hover:text-[var(--ink-primary)]'
               }`}
             >
-              <span>Học bài</span>
-              {activeTab === 'study' && (
+              <span className="inline-grid place-items-center">
+                <span aria-hidden="true" className="col-start-1 row-start-1 invisible font-semibold select-none">
+                  Học bài
+                </span>
+                <span className="col-start-1 row-start-1">Học bài</span>
+              </span>
+              {activeSubject === 'desc1c2' && activeTab === 'study' && (
                 <span className="absolute inset-x-0 bottom-0 h-0.5 bg-[var(--accent-primary)]" />
               )}
             </button>
@@ -232,14 +268,19 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('exam')}
-              className={`relative h-full flex items-center type-body whitespace-nowrap shrink-0 transition-colors duration-200 ease-out ${
-                activeTab === 'exam'
+              className={`relative h-full flex items-center type-body whitespace-nowrap shrink-0 transition-colors duration-200 ease-out cursor-pointer ${
+                activeSubject === 'desc1c2' && activeTab === 'exam'
                   ? 'text-[var(--ink-primary)] font-semibold'
                   : 'text-[var(--ink-muted)] font-medium hover:text-[var(--ink-primary)]'
               }`}
             >
-              <span>Luyện thi</span>
-              {activeTab === 'exam' && (
+              <span className="inline-grid place-items-center">
+                <span aria-hidden="true" className="col-start-1 row-start-1 invisible font-semibold select-none">
+                  Luyện thi
+                </span>
+                <span className="col-start-1 row-start-1">Luyện thi</span>
+              </span>
+              {activeSubject === 'desc1c2' && activeTab === 'exam' && (
                 <span className="absolute inset-x-0 bottom-0 h-0.5 bg-[var(--accent-primary)]" />
               )}
             </button>
@@ -247,14 +288,19 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('multiplayer')}
-              className={`relative h-full flex items-center type-body whitespace-nowrap shrink-0 transition-colors duration-200 ease-out ${
-                activeTab === 'multiplayer'
+              className={`relative h-full flex items-center type-body whitespace-nowrap shrink-0 transition-colors duration-200 ease-out cursor-pointer ${
+                activeSubject === 'desc1c2' && activeTab === 'multiplayer'
                   ? 'text-[var(--ink-primary)] font-semibold'
                   : 'text-[var(--ink-muted)] font-medium hover:text-[var(--ink-primary)]'
               }`}
             >
-              <span>Học cùng</span>
-              {activeTab === 'multiplayer' && (
+              <span className="inline-grid place-items-center">
+                <span aria-hidden="true" className="col-start-1 row-start-1 invisible font-semibold select-none">
+                  Học cùng
+                </span>
+                <span className="col-start-1 row-start-1">Học cùng</span>
+              </span>
+              {activeSubject === 'desc1c2' && activeTab === 'multiplayer' && (
                 <span className="absolute inset-x-0 bottom-0 h-0.5 bg-[var(--accent-primary)]" />
               )}
             </button>
@@ -264,19 +310,24 @@ export const Header: React.FC<HeaderProps> = ({
                 type="button"
                 onClick={() => setShowReviewDropdown((prev) => !prev)}
                 aria-expanded={showReviewDropdown}
-                className={`relative h-full flex items-center gap-1.5 type-body whitespace-nowrap shrink-0 transition-colors duration-200 ease-out ${
-                  activeTab === 'review'
+                className={`relative h-full flex items-center gap-1.5 type-body whitespace-nowrap shrink-0 transition-colors duration-200 ease-out cursor-pointer ${
+                  activeSubject === 'desc1c2' && activeTab === 'review'
                     ? 'text-[var(--ink-primary)] font-semibold'
                     : 'text-[var(--ink-muted)] font-medium hover:text-[var(--ink-primary)]'
                 }`}
               >
-                <span>Ôn tập</span>
+                <span className="inline-grid place-items-center">
+                  <span aria-hidden="true" className="col-start-1 row-start-1 invisible font-semibold select-none">
+                    Ôn tập
+                  </span>
+                  <span className="col-start-1 row-start-1">Ôn tập</span>
+                </span>
                 <ChevronDown
                   className={`w-4 h-4 transition-transform duration-200 ease-out ${
                     showReviewDropdown ? 'rotate-180' : ''
                   }`}
                 />
-                {activeTab === 'review' && (
+                {activeSubject === 'desc1c2' && activeTab === 'review' && (
                   <span className="absolute inset-x-0 bottom-0 h-0.5 bg-[var(--accent-primary)]" />
                 )}
               </button>
@@ -284,7 +335,7 @@ export const Header: React.FC<HeaderProps> = ({
               {showReviewDropdown && (
                 <div className="absolute right-0 top-full mt-1.5 w-64 bg-[var(--surface-primary)] rounded-xl border border-[var(--border-hairline)] shadow-[0_10px_28px_rgba(15,23,42,0.08)] py-1.5 z-50">
                   {reviewItems.map((item) => {
-                    const isSelected = activeTab === 'review' && reviewSubTab === item.id;
+                    const isSelected = activeSubject === 'desc1c2' && activeTab === 'review' && reviewSubTab === item.id;
                     return (
                       <button
                         key={item.id}
@@ -307,7 +358,7 @@ export const Header: React.FC<HeaderProps> = ({
           </nav>
 
           {/* Zone 3: Workspace Utilities & User Profile */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 justify-self-end">
             <button
               type="button"
               onClick={() => setShortcutsOpen(true)}
@@ -361,7 +412,7 @@ export const Header: React.FC<HeaderProps> = ({
               { id: 'review', label: 'Ôn tập' },
             ] as const
           ).map((item) => {
-            const isActive = activeTab === item.id;
+            const isActive = activeSubject === 'desc1c2' && activeTab === item.id;
             return (
               <button
                 key={item.id}
