@@ -5,6 +5,8 @@ export interface SavedQuestionState {
   selectedOption?: number | null;
   selectedOptionText?: string | null;
   selectedBool?: boolean | null;
+  subOptionAnswers?: Record<number, number>;
+  subBoolAnswers?: Record<number, boolean>;
   legalReasoningText?: string;
   essayText?: string;
   showResult?: boolean;
@@ -29,11 +31,8 @@ export interface UserStudyData {
   };
 }
 
-const SHTT_STORAGE_KEY = 'shtt_learning_platform_data_v2';
-const IMK_STORAGE_KEY = 'imk_learning_platform_data_v1';
-const TMA301_STORAGE_KEY = 'tma301_learning_platform_data_v1';
-const GDTMQT_STORAGE_KEY = 'gdtmqt_learning_platform_data_v1';
-const ACTIVE_SUBJECT_KEY = 'shtt_active_subject';
+const DESC1C2_STORAGE_KEY = 'desc1c2_learning_platform_data_v2';
+const ACTIVE_SUBJECT_KEY = 'desc1c2_active_subject';
 
 export const AVATAR_OPTIONS = [
   '🐱', '🐰', '🦊', '🐼', '🐻', '🐸',
@@ -41,27 +40,12 @@ export const AVATAR_OPTIONS = [
   '🌐', '📈', '🎯', '🚀', '💼', '💡', '🚢', '🏛️'
 ];
 
-function getSubjectKey(subject: SubjectId): string {
-  if (subject === 'gdtmqt') return GDTMQT_STORAGE_KEY;
-  if (subject === 'tma301') return TMA301_STORAGE_KEY;
-  if (subject === 'imk') return IMK_STORAGE_KEY;
-  return SHTT_STORAGE_KEY;
+function getSubjectKey(_subject: SubjectId): string {
+  return DESC1C2_STORAGE_KEY;
 }
 
 export function getActiveSubject(): SubjectId {
-  try {
-    const searchParams = new URLSearchParams(window.location.search);
-    const sub = (searchParams.get('subject') || searchParams.get('course') || '').toLowerCase();
-    if (sub === 'gdtmqt') return 'gdtmqt';
-    if (sub === 'tma301' || sub === 'tma' || sub === 'itl') return 'tma301';
-    if (sub === 'imk') return 'imk';
-    if (sub === 'shtt') return 'shtt';
-    const saved = localStorage.getItem(ACTIVE_SUBJECT_KEY);
-    if (saved === 'gdtmqt' || saved === 'tma301' || saved === 'imk' || saved === 'shtt') return saved;
-  } catch (e) {
-    console.error(e);
-  }
-  return 'shtt';
+  return 'desc1c2';
 }
 
 export function saveActiveSubject(subject: SubjectId): void {
@@ -72,7 +56,7 @@ export function saveActiveSubject(subject: SubjectId): void {
   }
 }
 
-export function getInitialStudyData(subject: SubjectId = 'shtt'): UserStudyData {
+export function getInitialStudyData(subject: SubjectId = 'desc1c2'): UserStudyData {
   const key = getSubjectKey(subject);
   try {
     const raw = localStorage.getItem(key);
@@ -85,43 +69,19 @@ export function getInitialStudyData(subject: SubjectId = 'shtt'): UserStudyData 
     console.error(`Failed to load ${subject} study data from localStorage`, e);
   }
 
-  const defaultBookmarks = subject === 'gdtmqt'
-    ? ['q-gdtmqt-001', 'q-gdtmqt-163']
-    : subject === 'tma301'
-      ? ['q-tma301-cau-001', 'q-tma301-cau-031']
-      : subject === 'imk'
-        ? ['q-imk-ch1-01', 'q-imk-ch2-01']
-        : ['q-ch3-01', 'q-ch3-06'];
-
-  const defaultName = subject === 'gdtmqt'
-    ? 'Học viên GDTMQT'
-    : subject === 'tma301'
-      ? 'Học viên TMA301'
-      : subject === 'imk'
-        ? 'Học viên IMK'
-        : 'Sinh viên SHTT';
-
-  const defaultAvatar = subject === 'gdtmqt'
-    ? '🚢'
-    : subject === 'tma301'
-      ? '🚢'
-      : subject === 'imk'
-        ? '🌐'
-        : '🐧';
-
   return {
-    bookmarks: defaultBookmarks,
+    bookmarks: [],
     completedQuestions: {},
     wrongQuestionIds: [],
     questionStates: {},
     userProfile: {
-      name: defaultName,
-      avatar: defaultAvatar,
+      name: 'Học viên DesC1&C2',
+      avatar: '🦊',
     },
   };
 }
 
-export function saveStudyData(data: UserStudyData, subject: SubjectId = 'shtt'): void {
+export function saveStudyData(data: UserStudyData, subject: SubjectId = 'desc1c2'): void {
   const key = getSubjectKey(subject);
   try {
     localStorage.setItem(key, JSON.stringify(data));

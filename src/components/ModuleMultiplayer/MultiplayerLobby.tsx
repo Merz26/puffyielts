@@ -20,12 +20,10 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { GameRoom, Player, RoomConfig, PlayerAnswer, QuestionType, ChapterId, SubjectId } from '../../types';
-import { CHAPTERS, QUESTIONS } from '../../data/ipLawData';
-import { IMK_CHAPTERS, IMK_QUESTIONS } from '../../data/imkData';
-import { TMA301_CHAPTERS, TMA301_QUESTIONS } from '../../data/tma301Data';
-import { GDTMQT_CHAPTERS, GDTMQT_QUESTIONS } from '../../data/gdtmqtData';
+import { DESC1C2_CHAPTERS, DESC1C2_QUESTIONS } from '../../data/desC1C2Data';
 import { UserStudyData, AVATAR_OPTIONS } from '../../utils/storage';
 import { isContentDuplicatedInTitle, stripQuestionNumberPrefix } from '../../utils/questionUtils';
+import { ExerciseBody } from '../common/ExerciseBody';
 import confetti from 'canvas-confetti';
 
 export function extractRoomCode(raw: string): string {
@@ -80,24 +78,10 @@ export const MultiplayerLobby: React.FC<MultiplayerProps> = ({
   studyData,
   initialRoomCode,
   onClearRoomCode,
-  activeSubject = 'shtt',
+  activeSubject = 'desc1c2',
 }) => {
-  const currentChapters =
-    activeSubject === 'gdtmqt'
-      ? GDTMQT_CHAPTERS
-      : activeSubject === 'tma301'
-      ? TMA301_CHAPTERS
-      : activeSubject === 'imk'
-      ? IMK_CHAPTERS
-      : CHAPTERS;
-  const currentQuestions =
-    activeSubject === 'gdtmqt'
-      ? GDTMQT_QUESTIONS
-      : activeSubject === 'tma301'
-      ? TMA301_QUESTIONS
-      : activeSubject === 'imk'
-      ? IMK_QUESTIONS
-      : QUESTIONS;
+  const currentChapters = DESC1C2_CHAPTERS;
+  const currentQuestions = DESC1C2_QUESTIONS;
 
   const [activeView, setActiveView] = useState<'lobby' | 'room_waiting' | 'in_exam' | 'grading' | 'review'>('lobby');
   const [currentRoom, setCurrentRoom] = useState<GameRoom | null>(null);
@@ -150,36 +134,27 @@ export const MultiplayerLobby: React.FC<MultiplayerProps> = ({
   }, [initialRoomCode]);
 
   const [roomPerTypeCounts, setRoomPerTypeCounts] = useState<Record<QuestionType, number>>({
-    multiple_choice: 10,
-    essay: 2,
-    true_false: 3,
-    cloze: 3,
+    cloze: 2,
+    multiple_choice: 2,
+    true_false: 1,
+    essay: 0,
   });
   const [roomSelectedTypes, setRoomSelectedTypes] = useState<QuestionType[]>([
-    'multiple_choice',
-    'essay',
-    'true_false',
     'cloze',
+    'multiple_choice',
+    'true_false',
   ]);
   const [roomSelectedChapters, setRoomSelectedChapters] = useState<ChapterId[]>(() =>
     currentChapters.map((c) => c.id)
   );
   const [roomQuestionSource, setRoomQuestionSource] = useState<
-    'all' | 'google_docs' | 'bank_b' | 'core' | 'unattempted' | 'wrong' | 'bookmarked'
+    'all' | 'grammar' | 'vocabulary' | 'review' | 'unattempted' | 'wrong' | 'bookmarked'
   >('all');
 
   useEffect(() => {
-    const chaps =
-      activeSubject === 'gdtmqt'
-        ? GDTMQT_CHAPTERS
-        : activeSubject === 'tma301'
-        ? TMA301_CHAPTERS
-        : activeSubject === 'imk'
-        ? IMK_CHAPTERS
-        : CHAPTERS;
-    setRoomSelectedChapters(chaps.map((c) => c.id));
+    setRoomSelectedChapters(currentChapters.map((c) => c.id));
     setRoomQuestionSource('all');
-  }, [activeSubject]);
+  }, [activeSubject, currentChapters]);
 
   const totalRoomQuestions = roomSelectedTypes.reduce(
     (acc, t) => acc + (roomPerTypeCounts[t] || 0),
@@ -397,18 +372,10 @@ export const MultiplayerLobby: React.FC<MultiplayerProps> = ({
       return;
     }
 
-    const count = totalRoomQuestions > 0 ? totalRoomQuestions : 10;
+    const count = totalRoomQuestions > 0 ? totalRoomQuestions : 5;
     const hostPlayer: Player = {
       id: myPlayerId,
-      name:
-        hostDisplayName.trim() ||
-        (activeSubject === 'gdtmqt'
-          ? 'Thí sinh GDTMQT'
-          : activeSubject === 'tma301'
-          ? 'Thí sinh TMA301'
-          : activeSubject === 'imk'
-          ? 'Thí sinh IMK'
-          : 'Thí sinh SHTT'),
+      name: hostDisplayName.trim() || 'Học viên DesC1&C2',
       avatar: selectedAvatar,
       isHost: true,
       isReady: true,
@@ -611,46 +578,24 @@ export const MultiplayerLobby: React.FC<MultiplayerProps> = ({
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
 
-  const sourceOptions =
-    activeSubject === 'gdtmqt'
-      ? [
-          { id: 'all', label: `Toàn bộ ngân hàng (${currentQuestions.length} câu)` },
-          { id: 'bank_b', label: `Trắc nghiệm (${currentQuestions.filter((q) => q.type === 'multiple_choice').length} câu)` },
-          { id: 'google_docs', label: `Tự luận và tình huống (${currentQuestions.filter((q) => q.type === 'essay').length} câu)` },
-          { id: 'core', label: `Đúng/Sai và Điền từ (${currentQuestions.filter((q) => q.type === 'true_false' || q.type === 'cloze').length} câu)` },
-          { id: 'unattempted', label: 'Chỉ câu chưa làm' },
-          { id: 'wrong', label: 'Câu từng làm sai' },
-          { id: 'bookmarked', label: 'Câu đã lưu' },
-        ]
-      : activeSubject === 'tma301'
-      ? [
-          { id: 'all', label: `Toàn bộ ngân hàng (${currentQuestions.length} câu)` },
-          { id: 'bank_b', label: `Trắc nghiệm (${currentQuestions.filter((q) => q.type === 'multiple_choice').length} câu)` },
-          { id: 'google_docs', label: `Tự luận và tình huống (${currentQuestions.filter((q) => q.type === 'essay').length} câu)` },
-          { id: 'core', label: `Câu vận dụng nâng cao (${currentQuestions.filter((q) => q.difficulty === 'hard').length} câu)` },
-          { id: 'unattempted', label: 'Chỉ câu chưa làm' },
-          { id: 'wrong', label: 'Câu từng làm sai' },
-          { id: 'bookmarked', label: 'Câu đã lưu' },
-        ]
-      : activeSubject === 'imk'
-      ? [
-          { id: 'all', label: `Toàn bộ ngân hàng (${currentQuestions.length} câu)` },
-          { id: 'bank_b', label: `Trắc nghiệm (${currentQuestions.filter((q) => q.type === 'multiple_choice').length} câu)` },
-          { id: 'google_docs', label: `Tự luận tình huống (${currentQuestions.filter((q) => q.type === 'essay').length} câu)` },
-          { id: 'core', label: `Đúng/Sai và Điền từ (${currentQuestions.filter((q) => q.type === 'true_false' || q.type === 'cloze').length} câu)` },
-          { id: 'unattempted', label: 'Chỉ câu chưa làm' },
-          { id: 'wrong', label: 'Câu từng làm sai' },
-          { id: 'bookmarked', label: 'Câu đã lưu' },
-        ]
-      : [
-          { id: 'all', label: `Tất cả ngân hàng (${QUESTIONS.length} câu)` },
-          { id: 'bank_b', label: 'Trắc nghiệm B (107 câu)' },
-          { id: 'google_docs', label: 'Đề thi Google Docs (113 câu)' },
-          { id: 'core', label: '57 câu trọng tâm' },
-          { id: 'unattempted', label: 'Chỉ câu chưa làm' },
-          { id: 'wrong', label: 'Câu từng làm sai' },
-          { id: 'bookmarked', label: 'Câu đã lưu' },
-        ];
+  const sourceOptions = [
+    { id: 'all', label: `Toàn bộ ngân hàng DesC1&C2 (${currentQuestions.length} bài tập)` },
+    {
+      id: 'grammar',
+      label: `Grammar (${currentQuestions.filter((q) => q.sourceDataset === 'grammar').length} bài tập)`,
+    },
+    {
+      id: 'vocabulary',
+      label: `Vocabulary (${currentQuestions.filter((q) => q.sourceDataset === 'vocabulary').length} bài tập)`,
+    },
+    {
+      id: 'review',
+      label: `Reviews 1–5 (${currentQuestions.filter((q) => q.sourceDataset === 'review').length} bài tập)`,
+    },
+    { id: 'unattempted', label: 'Chỉ bài chưa làm' },
+    { id: 'wrong', label: 'Bài cần ôn lại' },
+    { id: 'bookmarked', label: 'Bài đã lưu' },
+  ];
 
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
@@ -900,10 +845,9 @@ export const MultiplayerLobby: React.FC<MultiplayerProps> = ({
 
                     <div className="divide-y divide-[var(--border-hairline)]">
                       {[
-                        { id: 'multiple_choice' as QuestionType, label: 'Trắc nghiệm', max: 50 },
-                        { id: 'essay' as QuestionType, label: 'Tự luận tình huống', max: 10 },
-                        { id: 'true_false' as QuestionType, label: 'Đúng / Sai', max: 7 },
-                        { id: 'cloze' as QuestionType, label: 'Điền khuyết', max: 5 },
+                        { id: 'cloze' as QuestionType, label: 'Điền từ / Viết lại', max: 20 },
+                        { id: 'multiple_choice' as QuestionType, label: 'Trắc nghiệm / Chọn từ', max: 15 },
+                        { id: 'true_false' as QuestionType, label: 'Đúng / Sai (✓)', max: 7 },
                       ].map((item) => {
                         const isEnabled = roomSelectedTypes.includes(item.id);
                         const count = roomPerTypeCounts[item.id] ?? 0;
@@ -1313,103 +1257,31 @@ export const MultiplayerLobby: React.FC<MultiplayerProps> = ({
                 <p className="type-body text-[var(--ink-secondary)] max-w-[65ch]">{currentQ.content}</p>
               )}
 
-              {/* CLOZE */}
-              {currentQ.type === 'cloze' && (
-                <div className="type-body text-[var(--ink-primary)] leading-loose">
-                  {currentQ.clozeTemplate?.split(/(\{\{\d+\}\})/g).map((part, index) => {
-                    const match = part.match(/\{\{(\d+)\}\}/);
-                    if (match) {
-                      const blankId = parseInt(match[1], 10);
-                      const currentVal = localAnswers[currentQ.id]?.clozeAnswers?.[blankId] || '';
-
-                      return (
-                        <input
-                          key={index}
-                          type="text"
-                          value={currentVal}
-                          onChange={(e) => {
-                            const prev = localAnswers[currentQ.id]?.clozeAnswers || {};
-                            handleAnswerQuestion(currentQ.id, {
-                              clozeAnswers: { ...prev, [blankId]: e.target.value },
-                            });
-                          }}
-                          placeholder={`Ô ${blankId}`}
-                          className="type-body mx-1.5 my-1 px-3 py-1 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-subtle)] text-[var(--ink-primary)] focus:bg-[var(--surface-primary)] focus:border-[var(--accent-primary)] min-w-[120px] transition-colors duration-150 ease-out"
-                        />
-                      );
-                    }
-                    return <span key={index}>{part}</span>;
-                  })}
-                </div>
-              )}
-
-              {/* MCQ */}
-              {currentQ.type === 'multiple_choice' && (
-                <div className="space-y-2.5">
-                  {currentQ.options?.map((opt, idx) => {
-                    const isSelected = localAnswers[currentQ.id]?.selectedOption === idx;
-                    return (
-                      <label
-                        key={idx}
-                        className={`flex items-start gap-3.5 p-4 rounded-xl border cursor-pointer transition-colors duration-150 ease-out ${
-                          isSelected
-                            ? 'bg-[var(--accent-soft)] border-[var(--accent-primary)] text-[var(--ink-primary)] font-medium'
-                            : 'border-[var(--border-hairline)] bg-[var(--surface-primary)] hover:bg-[var(--surface-subtle)]/60 text-[var(--ink-secondary)]'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name={`room-mcq-${currentQ.id}`}
-                          checked={isSelected}
-                          onChange={() =>
-                            handleAnswerQuestion(currentQ.id, {
-                              selectedOption: idx,
-                              selectedOptionText: opt,
-                            })
-                          }
-                          className="mt-1 w-4 h-4 text-[var(--accent-primary)] focus:ring-[var(--accent-primary)] shrink-0"
-                        />
-                        <span className="type-body">{opt}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* TRUE / FALSE */}
-              {currentQ.type === 'true_false' && (
-                <div
-                  role="radiogroup"
-                  aria-label="Chọn Đúng hoặc Sai"
-                  className="grid grid-cols-2 p-1 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-hairline)] max-w-md"
-                >
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={localAnswers[currentQ.id]?.selectedBool === true}
-                    onClick={() => handleAnswerQuestion(currentQ.id, { selectedBool: true })}
-                    className={`py-2.5 rounded-lg type-body font-semibold transition-colors duration-150 ease-out ${
-                      localAnswers[currentQ.id]?.selectedBool === true
-                        ? 'bg-[var(--surface-primary)] text-[var(--accent-primary)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
-                        : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
-                    }`}
-                  >
-                    Đúng
-                  </button>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={localAnswers[currentQ.id]?.selectedBool === false}
-                    onClick={() => handleAnswerQuestion(currentQ.id, { selectedBool: false })}
-                    className={`py-2.5 rounded-lg type-body font-semibold transition-colors duration-150 ease-out ${
-                      localAnswers[currentQ.id]?.selectedBool === false
-                        ? 'bg-[var(--surface-primary)] text-[var(--accent-primary)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
-                        : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
-                    }`}
-                  >
-                    Sai
-                  </button>
-                </div>
+              {currentQ.type !== 'essay' && (
+                <ExerciseBody
+                  question={currentQ}
+                  clozeInputs={localAnswers[currentQ.id]?.clozeAnswers || {}}
+                  onChangeCloze={(blankId, val) => {
+                    const prev = localAnswers[currentQ.id]?.clozeAnswers || {};
+                    handleAnswerQuestion(currentQ.id, {
+                      clozeAnswers: { ...prev, [blankId]: val },
+                    });
+                  }}
+                  subOptionAnswers={localAnswers[currentQ.id]?.subOptionAnswers || {}}
+                  onSelectSubOption={(itemId, optIdx) => {
+                    const prev = localAnswers[currentQ.id]?.subOptionAnswers || {};
+                    handleAnswerQuestion(currentQ.id, {
+                      subOptionAnswers: { ...prev, [itemId]: optIdx },
+                    });
+                  }}
+                  subBoolAnswers={localAnswers[currentQ.id]?.subBoolAnswers || {}}
+                  onSelectSubBool={(itemId, val) => {
+                    const prev = localAnswers[currentQ.id]?.subBoolAnswers || {};
+                    handleAnswerQuestion(currentQ.id, {
+                      subBoolAnswers: { ...prev, [itemId]: val },
+                    });
+                  }}
+                />
               )}
 
               {/* ESSAY */}
@@ -1559,13 +1431,11 @@ export const MultiplayerLobby: React.FC<MultiplayerProps> = ({
                         {/* Standard Answer */}
                         <div className="space-y-1.5">
                           <div className="type-sm font-semibold text-[var(--ink-muted)]">
-                            Đáp án chuẩn
+                            Answer Key
                           </div>
-                          {q.content && !isContentDuplicatedInTitle(q.title, q.content) && (
-                            <p className="type-sm text-[var(--ink-secondary)]">{q.content}</p>
-                          )}
+                          <p className="type-sm text-[var(--ink-secondary)]">{q.explanation}</p>
                           <p className="type-sm text-[var(--semantic-success)] font-medium">
-                            Căn cứ: {q.legalGround}
+                            {q.legalGround}
                           </p>
                         </div>
 
@@ -1574,27 +1444,40 @@ export const MultiplayerLobby: React.FC<MultiplayerProps> = ({
                           <div className="type-sm font-semibold text-[var(--accent-primary)]">
                             Bài làm của bạn ({myPlayer?.name})
                           </div>
-                          {q.type === 'multiple_choice' && (
-                            <p className="type-sm text-[var(--ink-primary)]">
-                              {myAns?.selectedOption !== undefined
-                                ? q.options?.[myAns.selectedOption]
-                                : '(Chưa chọn)'}
+                          {myAns?.score !== undefined && (
+                            <p className="type-sm font-semibold text-[var(--ink-primary)] tabular-nums">
+                              Điểm bài này: {myAns.score} / 1.0
                             </p>
                           )}
-                          {q.type === 'true_false' && (
-                            <p className="type-sm text-[var(--ink-primary)]">
-                              {myAns?.selectedBool === undefined
-                                ? '(Chưa chọn)'
-                                : myAns.selectedBool
-                                ? 'Đúng'
-                                : 'Sai'}
-                            </p>
+                          {q.type === 'multiple_choice' && q.mcqItems && (
+                            <div className="type-sm text-[var(--ink-secondary)] space-y-0.5 max-h-40 overflow-y-auto">
+                              {q.mcqItems.map((item) => {
+                                const chosen = myAns?.subOptionAnswers?.[item.id];
+                                return (
+                                  <div key={item.id}>
+                                    {item.id}. {chosen !== undefined ? item.options[chosen] : '(trống)'}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                          {q.type === 'true_false' && q.tfItems && (
+                            <div className="type-sm text-[var(--ink-secondary)] space-y-0.5 max-h-40 overflow-y-auto">
+                              {q.tfItems.map((item) => {
+                                const chosen = myAns?.subBoolAnswers?.[item.id];
+                                return (
+                                  <div key={item.id}>
+                                    {item.id}. {chosen === undefined ? '(trống)' : chosen ? 'Đúng (✓)' : 'Sai (✗)'}
+                                  </div>
+                                );
+                              })}
+                            </div>
                           )}
                           {q.type === 'cloze' && (
-                            <div className="type-sm text-[var(--ink-primary)] space-y-1">
+                            <div className="type-sm text-[var(--ink-secondary)] space-y-0.5 max-h-40 overflow-y-auto">
                               {q.clozeBlanks?.map((b) => (
                                 <div key={b.id}>
-                                  Ô {b.id}: {myAns?.clozeAnswers?.[b.id] || '(trống)'}
+                                  {b.itemLabel || b.id}: {myAns?.clozeAnswers?.[b.id] || '(trống)'}
                                 </div>
                               ))}
                             </div>

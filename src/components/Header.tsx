@@ -43,10 +43,7 @@ interface HeaderProps {
 }
 
 const SUBJECT_META: Record<SubjectId, { code: string; name: string }> = {
-  shtt: { code: 'SHTT', name: 'Pháp luật Sở hữu trí tuệ' },
-  imk: { code: 'IMK', name: 'Marketing Quốc tế' },
-  tma301: { code: 'TMA301', name: 'Chính sách Thương mại Quốc tế' },
-  gdtmqt: { code: 'GDTMQT', name: 'Giao dịch Thương mại Quốc tế' },
+  desc1c2: { code: 'DesC1&C2', name: 'Destination C1 & C2: Grammar & Vocabulary' },
 };
 
 export const Header: React.FC<HeaderProps> = ({
@@ -57,7 +54,7 @@ export const Header: React.FC<HeaderProps> = ({
   studyData,
   onUpdateProfile,
   activeSubject,
-  onSelectSubject,
+  onSelectSubject: _onSelectSubject,
   settings,
   onUpdateSettings,
   shortcutConfig = DEFAULT_SHORTCUT_CONFIG,
@@ -143,44 +140,22 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   const handleSaveProfile = () => {
-    const defaultName =
-      activeSubject === 'gdtmqt'
-        ? 'Học viên GDTMQT'
-        : activeSubject === 'tma301'
-        ? 'Học viên TMA301'
-        : activeSubject === 'imk'
-        ? 'Học viên IMK'
-        : 'Sinh viên SHTT';
-    onUpdateProfile(tempName.trim() || defaultName, tempAvatar);
+    onUpdateProfile(tempName.trim() || 'Học viên DesC1&C2', tempAvatar);
     setShowProfileModal(false);
   };
 
   const reviewItems: { id: 'cases' | 'duration' | 'flashcards' | 'progress'; label: string }[] = [
     {
       id: 'cases',
-      label:
-        activeSubject === 'gdtmqt'
-          ? 'Tình huống và tranh chấp'
-          : activeSubject === 'tma301'
-          ? 'Án lệ và tranh chấp WTO'
-          : activeSubject === 'imk'
-          ? 'Tình huống và Case IMK'
-          : 'Án lệ và tranh chấp',
+      label: 'Ghi chú ngữ pháp & cách dùng',
     },
     {
       id: 'duration',
-      label:
-        activeSubject === 'gdtmqt'
-          ? 'Bảng Incoterms và hợp đồng'
-          : activeSubject === 'tma301'
-          ? 'Bảng công thức và quy chuẩn'
-          : activeSubject === 'imk'
-          ? 'Bảng tra cứu và ma trận'
-          : 'Bảng thời hạn bảo hộ',
+      label: 'Bảng tra cứu C1–C2',
     },
     {
       id: 'flashcards',
-      label: 'Flashcard thuật ngữ',
+      label: 'Flashcard từ vựng & thành ngữ',
     },
     {
       id: 'progress',
@@ -226,36 +201,13 @@ export const Header: React.FC<HeaderProps> = ({
                 aria-label="Danh sách môn học"
                 className="absolute left-0 mt-2 w-72 bg-[var(--surface-primary)] rounded-xl border border-[var(--border-hairline)] shadow-[0_10px_28px_rgba(15,23,42,0.08)] py-1.5 z-50"
               >
-                {(['shtt', 'imk', 'tma301', 'gdtmqt'] as const).map((sub) => {
-                  const isSelected = activeSubject === sub;
-                  return (
-                    <button
-                      key={sub}
-                      type="button"
-                      role="option"
-                      aria-selected={isSelected}
-                      onClick={() => {
-                        onSelectSubject(sub);
-                        setShowSubjectMenu(false);
-                      }}
-                      className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors duration-150 ease-out ${
-                        isSelected
-                          ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)]'
-                          : 'text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
-                      }`}
-                    >
-                      <div className="min-w-0">
-                        <div className="type-body font-semibold leading-snug">
-                          {SUBJECT_META[sub].code}
-                        </div>
-                        <div className="type-sm text-[var(--ink-muted)] truncate">
-                          {SUBJECT_META[sub].name}
-                        </div>
-                      </div>
-                      {isSelected && <Check className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />}
-                    </button>
-                  );
-                })}
+                <div
+                  role="option"
+                  aria-selected={false}
+                  className="px-4 py-3 text-left type-sm font-medium text-[var(--ink-muted)] select-none"
+                >
+                  More to come
+                </div>
               </div>
             )}
           </div>

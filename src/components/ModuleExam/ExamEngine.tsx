@@ -14,13 +14,17 @@ import {
   XCircle,
   Loader2,
 } from 'lucide-react';
-import { CHAPTERS, QUESTIONS } from '../../data/ipLawData';
-import { IMK_CHAPTERS, IMK_QUESTIONS } from '../../data/imkData';
-import { TMA301_CHAPTERS, TMA301_QUESTIONS } from '../../data/tma301Data';
-import { GDTMQT_CHAPTERS, GDTMQT_QUESTIONS } from '../../data/gdtmqtData';
+import { DESC1C2_CHAPTERS, DESC1C2_QUESTIONS } from '../../data/desC1C2Data';
 import { Question, QuestionType, ChapterId, PlayerAnswer, SubjectId } from '../../types';
 import { UserStudyData } from '../../utils/storage';
-import { randomizeQuestions, isContentDuplicatedInTitle, stripQuestionNumberPrefix } from '../../utils/questionUtils';
+import {
+  evaluateExerciseAnswer,
+  getExerciseAnsweredCount,
+  isContentDuplicatedInTitle,
+  randomizeQuestions,
+  stripQuestionNumberPrefix,
+} from '../../utils/questionUtils';
+import { ExerciseBody } from '../common/ExerciseBody';
 import confetti from 'canvas-confetti';
 import {
   DEFAULT_SHORTCUT_CONFIG,
@@ -39,36 +43,22 @@ interface ExamEngineProps {
 }
 
 const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
-  multiple_choice: 'Trắc nghiệm',
-  essay: 'Tự luận tình huống',
-  true_false: 'Đúng / Sai',
-  cloze: 'Điền khuyết',
+  multiple_choice: 'Trắc nghiệm / Chọn từ',
+  essay: 'Tự luận',
+  true_false: 'Đúng / Sai (✓)',
+  cloze: 'Điền từ / Viết lại',
 };
 
 export const ExamEngine: React.FC<ExamEngineProps> = ({
   studyData,
   onUpdateStudyData,
-  activeSubject = 'shtt',
+  activeSubject = 'desc1c2',
   shortcutConfig = DEFAULT_SHORTCUT_CONFIG,
   isModalOpen = false,
   onExamStatusChange,
 }) => {
-  const currentChapters =
-    activeSubject === 'gdtmqt'
-      ? GDTMQT_CHAPTERS
-      : activeSubject === 'tma301'
-      ? TMA301_CHAPTERS
-      : activeSubject === 'imk'
-      ? IMK_CHAPTERS
-      : CHAPTERS;
-  const currentQuestions =
-    activeSubject === 'gdtmqt'
-      ? GDTMQT_QUESTIONS
-      : activeSubject === 'tma301'
-      ? TMA301_QUESTIONS
-      : activeSubject === 'imk'
-      ? IMK_QUESTIONS
-      : QUESTIONS;
+  const currentChapters = DESC1C2_CHAPTERS;
+  const currentQuestions = DESC1C2_QUESTIONS;
 
   const [examStatus, setExamStatus] = useState<ExamPhase>('config');
 
@@ -76,39 +66,30 @@ export const ExamEngine: React.FC<ExamEngineProps> = ({
     onExamStatusChange?.(examStatus);
   }, [examStatus, onExamStatusChange]);
 
-  // Exam Configuration
+  // Exam Configuration (each unit = 1 full Exercise section A, B, C...)
   const [selectedTypes, setSelectedTypes] = useState<QuestionType[]>([
     'cloze',
     'multiple_choice',
     'true_false',
-    'essay',
   ]);
   const [selectedChapters, setSelectedChapters] = useState<ChapterId[]>(() =>
     currentChapters.map((c) => c.id)
   );
   const [questionSource, setQuestionSource] = useState<
-    'all' | 'google_docs' | 'bank_b' | 'core' | 'unattempted' | 'wrong' | 'bookmarked'
+    'all' | 'grammar' | 'vocabulary' | 'review' | 'unattempted' | 'wrong' | 'bookmarked'
   >('all');
   const [perTypeCounts, setPerTypeCounts] = useState<Record<QuestionType, number>>({
-    multiple_choice: 10,
-    essay: 2,
-    true_false: 3,
-    cloze: 2,
+    cloze: 3,
+    multiple_choice: 2,
+    true_false: 1,
+    essay: 0,
   });
-  const [timeLimitMinutes, setTimeLimitMinutes] = useState<number>(15);
+  const [timeLimitMinutes, setTimeLimitMinutes] = useState<number>(30);
 
   useEffect(() => {
-    const chaps =
-      activeSubject === 'gdtmqt'
-        ? GDTMQT_CHAPTERS
-        : activeSubject === 'tma301'
-        ? TMA301_CHAPTERS
-        : activeSubject === 'imk'
-        ? IMK_CHAPTERS
-        : CHAPTERS;
-    setSelectedChapters(chaps.map((c) => c.id));
+    setSelectedChapters(currentChapters.map((c) => c.id));
     setQuestionSource('all');
-  }, [activeSubject]);
+  }, [activeSubject, currentChapters]);
 
   // Active Exam State
   const [examQuestions, setExamQuestions] = useState<Question[]>([]);
@@ -132,9 +113,9 @@ export const ExamEngine: React.FC<ExamEngineProps> = ({
       setIsSpeaking(false);
       return;
     }
-    const cleanText = text.replace(/<[^>]+>/g, '').replace(/_+/g, 'chỗ trống');
+    const cleanText = text.replace(/<[^>]+>/g, '').replace(/_+/g, 'blank');
     const utterance = new SpeechSynthesisUtterance(cleanText);
-    utterance.lang = 'vi-VN';
+    utterance.lang = 'en-GB';
     utterance.rate = 0.95;
     utterance.onend = () => setIsSpeaking(false);
     utterance.onerror = () => setIsSpeaking(false);
@@ -282,62 +263,18 @@ export const ExamEngine: React.FC<ExamEngineProps> = ({
       return matchChapter && matchType;
     });
 
-    if (activeSubject === 'gdtmqt') {
-      if (questionSource === 'bank_b') {
-        pool = pool.filter((q) => q.type === 'multiple_choice');
-      } else if (questionSource === 'google_docs') {
-        pool = pool.filter((q) => q.type === 'essay');
-      } else if (questionSource === 'core') {
-        pool = pool.filter((q) => q.type === 'true_false' || q.type === 'cloze');
-      } else if (questionSource === 'unattempted') {
-        pool = pool.filter((q) => !studyData.completedQuestions[q.id]);
-      } else if (questionSource === 'wrong') {
-        pool = pool.filter((q) => studyData.wrongQuestionIds.includes(q.id));
-      } else if (questionSource === 'bookmarked') {
-        pool = pool.filter((q) => studyData.bookmarks.includes(q.id));
-      }
-    } else if (activeSubject === 'tma301') {
-      if (questionSource === 'bank_b') {
-        pool = pool.filter((q) => q.type === 'multiple_choice');
-      } else if (questionSource === 'google_docs') {
-        pool = pool.filter((q) => q.type === 'essay');
-      } else if (questionSource === 'core') {
-        pool = pool.filter((q) => q.difficulty === 'hard');
-      } else if (questionSource === 'unattempted') {
-        pool = pool.filter((q) => !studyData.completedQuestions[q.id]);
-      } else if (questionSource === 'wrong') {
-        pool = pool.filter((q) => studyData.wrongQuestionIds.includes(q.id));
-      } else if (questionSource === 'bookmarked') {
-        pool = pool.filter((q) => studyData.bookmarks.includes(q.id));
-      }
-    } else if (activeSubject === 'imk') {
-      if (questionSource === 'bank_b') {
-        pool = pool.filter((q) => q.type === 'multiple_choice');
-      } else if (questionSource === 'google_docs') {
-        pool = pool.filter((q) => q.type === 'essay');
-      } else if (questionSource === 'core') {
-        pool = pool.filter((q) => q.type === 'true_false' || q.type === 'cloze');
-      } else if (questionSource === 'unattempted') {
-        pool = pool.filter((q) => !studyData.completedQuestions[q.id]);
-      } else if (questionSource === 'wrong') {
-        pool = pool.filter((q) => studyData.wrongQuestionIds.includes(q.id));
-      } else if (questionSource === 'bookmarked') {
-        pool = pool.filter((q) => studyData.bookmarks.includes(q.id));
-      }
-    } else {
-      if (questionSource === 'google_docs') {
-        pool = pool.filter((q) => q.id.startsWith('q-bode-'));
-      } else if (questionSource === 'bank_b') {
-        pool = pool.filter((q) => q.id.startsWith('q-tnb-'));
-      } else if (questionSource === 'core') {
-        pool = pool.filter((q) => q.id.startsWith('q-ch'));
-      } else if (questionSource === 'unattempted') {
-        pool = pool.filter((q) => !studyData.completedQuestions[q.id]);
-      } else if (questionSource === 'wrong') {
-        pool = pool.filter((q) => studyData.wrongQuestionIds.includes(q.id));
-      } else if (questionSource === 'bookmarked') {
-        pool = pool.filter((q) => studyData.bookmarks.includes(q.id));
-      }
+    if (questionSource === 'grammar') {
+      pool = pool.filter((q) => q.sourceDataset === 'grammar');
+    } else if (questionSource === 'vocabulary') {
+      pool = pool.filter((q) => q.sourceDataset === 'vocabulary');
+    } else if (questionSource === 'review') {
+      pool = pool.filter((q) => q.sourceDataset === 'review');
+    } else if (questionSource === 'unattempted') {
+      pool = pool.filter((q) => !studyData.completedQuestions[q.id]);
+    } else if (questionSource === 'wrong') {
+      pool = pool.filter((q) => studyData.wrongQuestionIds.includes(q.id));
+    } else if (questionSource === 'bookmarked') {
+      pool = pool.filter((q) => studyData.bookmarks.includes(q.id));
     }
 
     if (pool.length === 0) {
@@ -380,32 +317,18 @@ export const ExamEngine: React.FC<ExamEngineProps> = ({
 
     examQuestions.forEach((q) => {
       const a = gradedAnswers[q.id] || { questionId: q.id, type: q.type };
-
-      if (q.type === 'multiple_choice') {
-        const correct =
-          a.selectedOptionText !== undefined && q.options && q.correctOptionIndex !== undefined
-            ? a.selectedOptionText === q.options[q.correctOptionIndex]
-            : a.selectedOption === q.correctOptionIndex;
-        a.isCorrect = Boolean(correct);
-        a.score = correct ? 1 : 0;
-        totalScore += a.score;
-      } else if (q.type === 'true_false') {
-        const correct = a.selectedBool === q.correctBool;
-        a.isCorrect = correct;
-        a.score = correct ? 1 : 0;
-        totalScore += a.score;
-      } else if (q.type === 'cloze') {
-        const blanks = q.clozeBlanks || [];
-        let correctBlanks = 0;
-        blanks.forEach((b) => {
-          const userVal = (a.clozeAnswers?.[b.id] || '').trim().toLowerCase();
-          const valid = [b.answer, ...(b.acceptableAnswers || [])].map((s) => s.trim().toLowerCase());
-          if (valid.includes(userVal)) correctBlanks++;
+      if (q.type !== 'essay') {
+        const res = evaluateExerciseAnswer(q, {
+          selectedOption: a.selectedOption,
+          selectedOptionText: a.selectedOptionText,
+          selectedBool: a.selectedBool,
+          clozeInputs: a.clozeAnswers,
+          subOptionAnswers: a.subOptionAnswers,
+          subBoolAnswers: a.subBoolAnswers,
         });
-        const ratio = blanks.length > 0 ? correctBlanks / blanks.length : 0;
-        a.score = Math.round(ratio * 10) / 10;
-        a.isCorrect = ratio >= 0.8;
-        totalScore += a.score;
+        a.score = Math.round(res.ratio * 10) / 10;
+        a.isCorrect = res.isCorrect;
+        totalScore += res.ratio;
       }
       gradedAnswers[q.id] = a;
     });
@@ -488,14 +411,19 @@ export const ExamEngine: React.FC<ExamEngineProps> = ({
   };
 
   const currentQ = examQuestions[currentIdx];
-  const answeredCount = Object.keys(answers).filter((qid) => {
-    const a = answers[qid];
+  const answeredCount = examQuestions.filter((q) => {
+    const a = answers[q.id];
     if (!a) return false;
-    if (a.selectedOption !== undefined) return true;
-    if (a.selectedBool !== undefined) return true;
-    if (a.essayText?.trim()) return true;
-    if (a.clozeAnswers && Object.keys(a.clozeAnswers).length > 0) return true;
-    return false;
+    return (
+      getExerciseAnsweredCount(q, {
+        selectedOption: a.selectedOption,
+        selectedBool: a.selectedBool,
+        clozeInputs: a.clozeAnswers,
+        subOptionAnswers: a.subOptionAnswers,
+        subBoolAnswers: a.subBoolAnswers,
+        essayText: a.essayText,
+      }) > 0
+    );
   }).length;
 
   const unansweredCount = examQuestions.length - answeredCount;
@@ -511,293 +439,83 @@ export const ExamEngine: React.FC<ExamEngineProps> = ({
     0
   );
 
-  const sourceOptions =
-    activeSubject === 'gdtmqt'
-      ? [
-          { id: 'all', label: `Toàn bộ ngân hàng GDTMQT (${currentQuestions.length} câu)` },
-          { id: 'bank_b', label: `Trắc nghiệm (${currentQuestions.filter((q) => q.type === 'multiple_choice').length} câu)` },
-          { id: 'google_docs', label: `Tự luận và tình huống (${currentQuestions.filter((q) => q.type === 'essay').length} câu)` },
-          { id: 'core', label: `Đúng/Sai và Điền từ (${currentQuestions.filter((q) => q.type === 'true_false' || q.type === 'cloze').length} câu)` },
-          { id: 'unattempted', label: 'Chỉ câu chưa làm' },
-          { id: 'wrong', label: 'Câu từng làm sai' },
-          { id: 'bookmarked', label: 'Câu đã lưu' },
-        ]
-      : activeSubject === 'tma301'
-      ? [
-          { id: 'all', label: `Toàn bộ ngân hàng TMA301 (${currentQuestions.length} câu)` },
-          { id: 'bank_b', label: `Trắc nghiệm (${currentQuestions.filter((q) => q.type === 'multiple_choice').length} câu)` },
-          { id: 'google_docs', label: `Tự luận và tình huống (${currentQuestions.filter((q) => q.type === 'essay').length} câu)` },
-          { id: 'core', label: `Câu vận dụng nâng cao (${currentQuestions.filter((q) => q.difficulty === 'hard').length} câu)` },
-          { id: 'unattempted', label: 'Chỉ câu chưa làm' },
-          { id: 'wrong', label: 'Câu từng làm sai' },
-          { id: 'bookmarked', label: 'Câu đã lưu' },
-        ]
-      : activeSubject === 'imk'
-      ? [
-          { id: 'all', label: `Toàn bộ ngân hàng IMK (${currentQuestions.length} câu)` },
-          { id: 'bank_b', label: `Trắc nghiệm (${currentQuestions.filter((q) => q.type === 'multiple_choice').length} câu)` },
-          { id: 'google_docs', label: `Tự luận tình huống (${currentQuestions.filter((q) => q.type === 'essay').length} câu)` },
-          { id: 'core', label: `Đúng/Sai và Điền từ (${currentQuestions.filter((q) => q.type === 'true_false' || q.type === 'cloze').length} câu)` },
-          { id: 'unattempted', label: 'Chỉ câu chưa làm' },
-          { id: 'wrong', label: 'Câu từng làm sai' },
-          { id: 'bookmarked', label: 'Câu đã lưu' },
-        ]
-      : [
-          { id: 'all', label: `Tất cả ngân hàng (${currentQuestions.length} câu)` },
-          { id: 'bank_b', label: 'Trắc nghiệm B (107 câu)' },
-          { id: 'google_docs', label: 'Đề thi Google Docs (113 câu)' },
-          { id: 'core', label: '57 câu trọng tâm theo chương' },
-          { id: 'unattempted', label: 'Chỉ câu chưa làm' },
-          { id: 'wrong', label: 'Câu từng làm sai' },
-          { id: 'bookmarked', label: 'Câu đã lưu' },
-        ];
+  const sourceOptions = [
+    { id: 'all', label: `Toàn bộ ngân hàng DesC1&C2 (${currentQuestions.length} bài tập)` },
+    {
+      id: 'grammar',
+      label: `Grammar Units 1, 3, 5, 7, 9 (${currentQuestions.filter((q) => q.sourceDataset === 'grammar').length} bài tập)`,
+    },
+    {
+      id: 'vocabulary',
+      label: `Vocabulary Units 2, 4, 6, 8, 10 (${currentQuestions.filter((q) => q.sourceDataset === 'vocabulary').length} bài tập)`,
+    },
+    {
+      id: 'review',
+      label: `Reviews 1–5 (${currentQuestions.filter((q) => q.sourceDataset === 'review').length} bài tập)`,
+    },
+    { id: 'unattempted', label: 'Chỉ bài chưa làm' },
+    { id: 'wrong', label: 'Bài cần ôn lại' },
+    { id: 'bookmarked', label: 'Bài đã lưu' },
+  ];
 
-  const examPresets =
-    activeSubject === 'gdtmqt'
-      ? [
-          {
-            title: 'Đề tổng hợp toàn diện GDTMQT',
-            desc: '20 câu trắc nghiệm, 5 câu Đúng/Sai, 3 câu điền từ và 2 câu tự luận trên cả 4 chương.',
-            action: () => {
-              setSelectedTypes(['multiple_choice', 'true_false', 'cloze', 'essay']);
-              setPerTypeCounts({ multiple_choice: 20, true_false: 5, cloze: 3, essay: 2 });
-              setSelectedChapters(['ch1', 'ch2', 'ch3', 'ch4']);
-              setQuestionSource('all');
-              setTimeLimitMinutes(60);
-            },
-          },
-          {
-            title: 'Chuyên sâu Incoterms 2020 và tính giá (Chương 2)',
-            desc: '20 câu trọng tâm về 11 quy tắc Incoterms 2020, chuyển rủi ro, bảo hiểm ICC và giá FOB/CIF.',
-            action: () => {
-              setSelectedTypes(['multiple_choice', 'true_false', 'cloze']);
-              setPerTypeCounts({ multiple_choice: 14, true_false: 3, cloze: 3, essay: 0 });
-              setSelectedChapters(['ch2']);
-              setQuestionSource('all');
-              setTimeLimitMinutes(30);
-            },
-          },
-          {
-            title: 'Hợp đồng mua bán quốc tế và thanh toán L/C (Chương 1 và 3)',
-            desc: '18 câu về CISG 1980, chào hàng, gia công, điều khoản hợp đồng và UCP 600.',
-            action: () => {
-              setSelectedTypes(['multiple_choice', 'true_false', 'essay']);
-              setPerTypeCounts({ multiple_choice: 14, true_false: 2, cloze: 0, essay: 2 });
-              setSelectedChapters(['ch1', 'ch3']);
-              setQuestionSource('all');
-              setTimeLimitMinutes(40);
-            },
-          },
-          {
-            title: 'Thực hiện hợp đồng ngoại thương và vận đơn (Chương 4)',
-            desc: '15 câu về quy trình xuất nhập khẩu, vận đơn đường biển B/L, C/O và giám định tổn thất.',
-            action: () => {
-              setSelectedTypes(['multiple_choice', 'essay']);
-              setPerTypeCounts({ multiple_choice: 13, true_false: 0, cloze: 0, essay: 2 });
-              setSelectedChapters(['ch4']);
-              setQuestionSource('all');
-              setTimeLimitMinutes(25);
-            },
-          },
-          {
-            title: 'Ôn tập lại các câu đã lưu hoặc làm sai',
-            desc: 'Tập trung củng cố những câu hỏi cần xem lại trong ngân hàng GDTMQT.',
-            action: () => {
-              setSelectedTypes(['multiple_choice', 'true_false', 'cloze', 'essay']);
-              setPerTypeCounts({ cloze: 2, multiple_choice: 8, true_false: 2, essay: 1 });
-              setQuestionSource(studyData.wrongQuestionIds.length > 0 ? 'wrong' : 'bookmarked');
-              setTimeLimitMinutes(0);
-            },
-          },
-        ]
-      : activeSubject === 'tma301'
-      ? [
-          {
-            title: 'Đề tổng hợp toàn diện TMA301',
-            desc: '25 câu trắc nghiệm và 2 câu tự luận định lượng phủ toàn bộ 7 chương.',
-            action: () => {
-              setSelectedTypes(['multiple_choice', 'essay']);
-              setPerTypeCounts((prev) => ({ ...prev, multiple_choice: 25, essay: 2 }));
-              setSelectedChapters(['ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'ch6', 'ch7']);
-              setQuestionSource('all');
-              setTimeLimitMinutes(60);
-            },
-          },
-          {
-            title: 'Chuyên sâu thuế quan và bảo hộ (Chương 4 và 5)',
-            desc: '15 câu trọng tâm về thuế quan, ERP, hạn ngạch TRQ và phòng vệ thương mại.',
-            action: () => {
-              setSelectedTypes(['multiple_choice', 'essay']);
-              setPerTypeCounts((prev) => ({ ...prev, multiple_choice: 13, essay: 2 }));
-              setSelectedChapters(['ch4', 'ch5']);
-              setQuestionSource('all');
-              setTimeLimitMinutes(35);
-            },
-          },
-          {
-            title: 'Đề luyện nhanh lý thuyết thương mại và WTO (15 phút)',
-            desc: '12 câu trắc nghiệm tổng hợp Chương 1, 2 và 3 để rèn tốc độ phản xạ.',
-            action: () => {
-              setSelectedTypes(['multiple_choice']);
-              setPerTypeCounts((prev) => ({ ...prev, multiple_choice: 12, essay: 0 }));
-              setSelectedChapters(['ch1', 'ch2', 'ch3']);
-              setQuestionSource('all');
-              setTimeLimitMinutes(15);
-            },
-          },
-          {
-            title: 'Phân tích tình huống và tranh chấp WTO',
-            desc: 'Tập trung phân tích Điều III, XX GATT, Zeroing, Incoterms và thanh toán L/C.',
-            action: () => {
-              setSelectedTypes(['essay', 'multiple_choice']);
-              setPerTypeCounts({ cloze: 0, multiple_choice: 6, true_false: 0, essay: 3 });
-              setSelectedChapters(['ch1', 'ch5', 'ch7']);
-              setQuestionSource('all');
-              setTimeLimitMinutes(45);
-            },
-          },
-          {
-            title: 'Ôn tập lại các câu đã lưu hoặc làm sai',
-            desc: 'Lọc riêng các câu hỏi cần củng cố trong ngân hàng TMA301.',
-            action: () => {
-              setSelectedTypes(['multiple_choice', 'essay']);
-              setPerTypeCounts({ cloze: 0, multiple_choice: 8, true_false: 0, essay: 2 });
-              setQuestionSource(studyData.wrongQuestionIds.length > 0 ? 'wrong' : 'bookmarked');
-              setTimeLimitMinutes(0);
-            },
-          },
-        ]
-      : activeSubject === 'imk'
-      ? [
-          {
-            title: 'Đề tổng hợp toàn diện IMK',
-            desc: '18 câu trắc nghiệm và 2 câu tự luận phân tích đa chương.',
-            action: () => {
-              setSelectedTypes(['multiple_choice', 'essay']);
-              setPerTypeCounts((prev) => ({ ...prev, multiple_choice: 18, essay: 2 }));
-              setSelectedChapters(['ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'ch6']);
-              setQuestionSource('all');
-              setTimeLimitMinutes(45);
-            },
-          },
-          {
-            title: 'Chuyên sâu chiến lược thâm nhập và 4P (Chương 4 và 5)',
-            desc: '15 câu trọng tâm về phương thức thâm nhập, chuẩn hóa, thích nghi và định giá.',
-            action: () => {
-              setSelectedTypes(['multiple_choice', 'essay', 'cloze']);
-              setPerTypeCounts((prev) => ({ ...prev, multiple_choice: 12, essay: 1, cloze: 2 }));
-              setSelectedChapters(['ch4', 'ch5']);
-              setQuestionSource('all');
-              setTimeLimitMinutes(30);
-            },
-          },
-          {
-            title: 'Đề luyện nhanh IMK (15 phút)',
-            desc: '10 câu tổng hợp trắc nghiệm, điền khuyết và Đúng/Sai rèn phản xạ nhanh.',
-            action: () => {
-              setSelectedTypes(['cloze', 'multiple_choice', 'true_false']);
-              setPerTypeCounts((prev) => ({ ...prev, cloze: 2, multiple_choice: 6, true_false: 2 }));
-              setSelectedChapters(['ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'ch6']);
-              setQuestionSource('all');
-              setTimeLimitMinutes(15);
-            },
-          },
-          {
-            title: 'Tình huống thực tiễn và phân tích thất bại thâm nhập',
-            desc: 'Tập trung phân tích bài học thích ứng văn hóa và thị trường bản địa.',
-            action: () => {
-              setSelectedTypes(['essay', 'multiple_choice']);
-              setPerTypeCounts({ cloze: 0, multiple_choice: 5, true_false: 0, essay: 2 });
-              setSelectedChapters(['ch2', 'ch4', 'ch6']);
-              setQuestionSource('all');
-              setTimeLimitMinutes(35);
-            },
-          },
-          {
-            title: 'Ôn tập lại các câu đã lưu hoặc làm sai',
-            desc: 'Lọc riêng các câu hỏi cần củng cố trong bộ đề IMK.',
-            action: () => {
-              setSelectedTypes(['multiple_choice', 'true_false', 'cloze', 'essay']);
-              setPerTypeCounts({ cloze: 2, multiple_choice: 5, true_false: 2, essay: 1 });
-              setQuestionSource(studyData.wrongQuestionIds.length > 0 ? 'wrong' : 'bookmarked');
-              setTimeLimitMinutes(0);
-            },
-          },
-        ]
-      : [
-          {
-            title: 'Chuyên đề Trắc nghiệm B (107 câu)',
-            desc: '20 câu trắc nghiệm và 2 câu tự luận chọn lọc từ đề cương trọng tâm.',
-            action: () => {
-              setSelectedTypes(['multiple_choice', 'essay']);
-              setPerTypeCounts((prev) => ({ ...prev, multiple_choice: 20, essay: 2 }));
-              setSelectedChapters(['ch1', 'ch2', 'ch3', 'ch4', 'ch5']);
-              setQuestionSource('bank_b');
-              setTimeLimitMinutes(40);
-            },
-          },
-          {
-            title: 'Trọn bộ đề thi Google Docs (113 câu)',
-            desc: '15 câu trắc nghiệm và 5 câu tự luận từ ngân hàng đề thi SHTT chuẩn.',
-            action: () => {
-              setSelectedTypes(['multiple_choice', 'essay']);
-              setPerTypeCounts((prev) => ({ ...prev, multiple_choice: 15, essay: 5 }));
-              setSelectedChapters(['ch1', 'ch2', 'ch3', 'ch4', 'ch5']);
-              setQuestionSource('google_docs');
-              setTimeLimitMinutes(60);
-            },
-          },
-          {
-            title: 'Đề luyện nhanh 15 phút',
-            desc: '10 câu tổng hợp trắc nghiệm và điền khuyết rèn tốc độ xử lý điều luật.',
-            action: () => {
-              setSelectedTypes(['cloze', 'multiple_choice']);
-              setPerTypeCounts((prev) => ({ ...prev, cloze: 4, multiple_choice: 6 }));
-              setSelectedChapters(['ch1', 'ch2', 'ch3', 'ch4', 'ch5']);
-              setQuestionSource('all');
-              setTimeLimitMinutes(15);
-            },
-          },
-          {
-            title: 'Chuyên sâu Quyền tác giả (Chương 2)',
-            desc: '10 câu tập trung tác phẩm, tác giả, quyền nhân thân, quyền tài sản và tự luận.',
-            action: () => {
-              setSelectedTypes(['cloze', 'multiple_choice', 'true_false', 'essay']);
-              setPerTypeCounts({ cloze: 2, multiple_choice: 5, true_false: 2, essay: 1 });
-              setSelectedChapters(['ch2']);
-              setTimeLimitMinutes(30);
-            },
-          },
-          {
-            title: 'Chuyên sâu Quyền sở hữu công nghiệp (Chương 3)',
-            desc: '15 câu về sáng chế, kiểu dáng công nghiệp, nhãn hiệu và chỉ dẫn địa lý.',
-            action: () => {
-              setSelectedTypes(['cloze', 'multiple_choice', 'true_false', 'essay']);
-              setPerTypeCounts({ cloze: 2, multiple_choice: 8, true_false: 3, essay: 2 });
-              setSelectedChapters(['ch3']);
-              setTimeLimitMinutes(30);
-            },
-          },
-          {
-            title: 'Ôn tập lại các câu đã lưu hoặc làm sai',
-            desc: 'Lọc riêng các câu hỏi từng làm sai hoặc đã đánh dấu để ôn kỹ hơn.',
-            action: () => {
-              setSelectedTypes(['multiple_choice', 'true_false', 'cloze', 'essay']);
-              setPerTypeCounts({ cloze: 2, multiple_choice: 5, true_false: 2, essay: 1 });
-              setQuestionSource(studyData.wrongQuestionIds.length > 0 ? 'wrong' : 'bookmarked');
-              setTimeLimitMinutes(0);
-            },
-          },
-        ];
+  const examPresets = [
+    {
+      title: 'Đề tổng hợp toàn diện DesC1&C2 (30 phút)',
+      desc: '6 bài tập lớn gồm Điền từ/Viết lại, Trắc nghiệm/Chọn từ và Đúng/Sai trên cả 15 Unit & Review.',
+      action: () => {
+        setSelectedTypes(['cloze', 'multiple_choice', 'true_false']);
+        setPerTypeCounts({ cloze: 3, multiple_choice: 2, true_false: 1, essay: 0 });
+        setSelectedChapters(currentChapters.map((c) => c.id));
+        setQuestionSource('all');
+        setTimeLimitMinutes(30);
+      },
+    },
+    {
+      title: 'Chuyên sâu Grammar (Units 1, 3, 5, 7, 9)',
+      desc: '5 bài tập tập trung Present, Past, Future, Passives & Causatives và Modals.',
+      action: () => {
+        setSelectedTypes(['cloze', 'multiple_choice']);
+        setPerTypeCounts({ cloze: 4, multiple_choice: 1, true_false: 0, essay: 0 });
+        setSelectedChapters(['u1', 'u3', 'u5', 'u7', 'u9']);
+        setQuestionSource('grammar');
+        setTimeLimitMinutes(30);
+      },
+    },
+    {
+      title: 'Chuyên sâu Vocabulary (Units 2, 4, 6, 8, 10)',
+      desc: '5 bài tập từ vựng chủ đề, phrasal verbs, collocations, idioms và word formation.',
+      action: () => {
+        setSelectedTypes(['cloze', 'multiple_choice', 'true_false']);
+        setPerTypeCounts({ cloze: 2, multiple_choice: 2, true_false: 1, essay: 0 });
+        setSelectedChapters(['u2', 'u4', 'u6', 'u8', 'u10']);
+        setQuestionSource('vocabulary');
+        setTimeLimitMinutes(30);
+      },
+    },
+    {
+      title: 'Tổng ôn Reviews 1–5 (CAE / CPE Format)',
+      desc: '5 bài tập chuẩn đề thi Review gồm Word Formation, Key-word Transformations và MCQ.',
+      action: () => {
+        setSelectedTypes(['cloze', 'multiple_choice']);
+        setPerTypeCounts({ cloze: 3, multiple_choice: 2, true_false: 0, essay: 0 });
+        setSelectedChapters(['r1', 'r2', 'r3', 'r4', 'r5']);
+        setQuestionSource('review');
+        setTimeLimitMinutes(30);
+      },
+    },
+    {
+      title: 'Ôn tập lại các bài đã lưu hoặc làm sai',
+      desc: 'Lọc riêng các bài tập cần củng cố trong ngân hàng DesC1&C2.',
+      action: () => {
+        setSelectedTypes(['cloze', 'multiple_choice', 'true_false']);
+        setPerTypeCounts({ cloze: 3, multiple_choice: 2, true_false: 1, essay: 0 });
+        setQuestionSource(studyData.wrongQuestionIds.length > 0 ? 'wrong' : 'bookmarked');
+        setTimeLimitMinutes(0);
+      },
+    },
+  ];
 
-  const subjectExamTitle =
-    activeSubject === 'gdtmqt'
-      ? 'Luyện thi GDTMQT'
-      : activeSubject === 'tma301'
-      ? 'Luyện thi TMA301'
-      : activeSubject === 'imk'
-      ? 'Luyện thi IMK'
-      : 'Luyện thi SHTT';
+  const subjectExamTitle = 'Luyện thi DesC1&C2';
 
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
@@ -892,16 +610,30 @@ export const ExamEngine: React.FC<ExamEngineProps> = ({
                         Dạng câu hỏi và số lượng
                       </h3>
                       <span className="type-sm text-[var(--ink-muted)] tabular-nums">
-                        Tổng {totalExamQuestionsCount} câu · {selectedTypes.length}/4 dạng
+                        Tổng {totalExamQuestionsCount} bài tập · {selectedTypes.length}/3 dạng
                       </span>
                     </div>
 
                     <div className="divide-y divide-[var(--border-hairline)]">
                       {[
-                        { id: 'multiple_choice' as QuestionType, label: 'Trắc nghiệm', desc: '4 phương án lựa chọn', max: 50 },
-                        { id: 'essay' as QuestionType, label: 'Tự luận tình huống', desc: 'Chấm tự động bằng AI', max: 10 },
-                        { id: 'true_false' as QuestionType, label: 'Đúng / Sai', desc: 'Nhận định kèm căn cứ', max: 7 },
-                        { id: 'cloze' as QuestionType, label: 'Điền khuyết', desc: 'Điền từ khóa điều luật', max: 5 },
+                        {
+                          id: 'cloze' as QuestionType,
+                          label: 'Điền từ / Viết lại (Cloze)',
+                          desc: 'Bài tập điền ô trống, word formation, transformations',
+                          max: 25,
+                        },
+                        {
+                          id: 'multiple_choice' as QuestionType,
+                          label: 'Trắc nghiệm / Chọn từ',
+                          desc: 'Bài tập khoanh từ đúng và trắc nghiệm A–D theo nhóm',
+                          max: 15,
+                        },
+                        {
+                          id: 'true_false' as QuestionType,
+                          label: 'Đúng / Sai (✓)',
+                          desc: 'Bài tập đánh dấu đúng/sai theo nhóm',
+                          max: 7,
+                        },
                       ].map((item) => {
                         const isEnabled = selectedTypes.includes(item.id);
                         const count = perTypeCounts[item.id] ?? 0;
@@ -1064,9 +796,9 @@ export const ExamEngine: React.FC<ExamEngineProps> = ({
                         Hỗ trợ trong quá trình thi
                       </h3>
                       <ul className="list-disc pl-5 space-y-1.5 type-body text-[var(--ink-secondary)]">
-                        <li>Tự luận được chấm theo ba tiêu chí: căn cứ pháp lý, lập luận và kết luận.</li>
-                        <li>Hỗ trợ đọc câu hỏi bằng giọng nói và phóng to chữ ngay trong bài thi.</li>
-                        <li>Có thể chuyển sang chế độ không giới hạn thời gian để luyện tập sâu.</li>
+                        <li>Mỗi bài tập giữ nguyên trọn vẹn nhóm Exercise A, B, C... như giáo trình Destination C1 & C2.</li>
+                        <li>Hỗ trợ đọc đề tiếng Anh (en-GB) và phóng to cỡ chữ ngay trong phòng thi.</li>
+                        <li>Chấm tự động tất cả ô trống và câu chọn, đối chiếu trực tiếp với Answer Key chính thức.</li>
                       </ul>
                     </div>
                   </div>
@@ -1164,11 +896,15 @@ export const ExamEngine: React.FC<ExamEngineProps> = ({
               {examQuestions.map((q, idx) => {
                 const a = answers[q.id];
                 const hasAnswer =
-                  a &&
-                  (a.selectedOption !== undefined ||
-                    a.selectedBool !== undefined ||
-                    a.essayText?.trim() ||
-                    (a.clozeAnswers && Object.keys(a.clozeAnswers).length > 0));
+                  Boolean(a) &&
+                  getExerciseAnsweredCount(q, {
+                    selectedOption: a.selectedOption,
+                    selectedBool: a.selectedBool,
+                    clozeInputs: a.clozeAnswers,
+                    subOptionAnswers: a.subOptionAnswers,
+                    subBoolAnswers: a.subBoolAnswers,
+                    essayText: a.essayText,
+                  }) > 0;
 
                 return (
                   <button
@@ -1233,133 +969,44 @@ export const ExamEngine: React.FC<ExamEngineProps> = ({
                 </p>
               )}
 
-              {/* CLOZE */}
-              {currentQ.type === 'cloze' && (
-                <div className="type-body text-[var(--ink-primary)] leading-loose">
-                  {currentQ.clozeTemplate?.split(/(\{\{\d+\}\})/g).map((part, index) => {
-                    const match = part.match(/\{\{(\d+)\}\}/);
-                    if (match) {
-                      const blankId = parseInt(match[1], 10);
-                      const currentVal = answers[currentQ.id]?.clozeAnswers?.[blankId] || '';
-
-                      return (
-                        <input
-                          key={index}
-                          type="text"
-                          value={currentVal}
-                          onChange={(e) => {
-                            const prev = answers[currentQ.id]?.clozeAnswers || {};
-                            setAnswers({
-                              ...answers,
-                              [currentQ.id]: {
-                                questionId: currentQ.id,
-                                type: 'cloze',
-                                clozeAnswers: { ...prev, [blankId]: e.target.value },
-                              },
-                            });
-                          }}
-                          placeholder={`Ô ${blankId}`}
-                          className="type-body mx-1.5 my-1 px-3 py-1 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-subtle)] text-[var(--ink-primary)] focus:bg-[var(--surface-primary)] focus:border-[var(--accent-primary)] min-w-[130px] transition-colors duration-150 ease-out"
-                        />
-                      );
-                    }
-                    return <span key={index}>{part}</span>;
-                  })}
-                </div>
-              )}
-
-              {/* MCQ */}
-              {currentQ.type === 'multiple_choice' && (
-                <div className="space-y-2.5">
-                  {currentQ.options?.map((opt, idx) => {
-                    const isSelected = answers[currentQ.id]?.selectedOption === idx;
-                    return (
-                      <label
-                        key={idx}
-                        className={`flex items-start gap-3.5 p-4 rounded-xl border cursor-pointer transition-colors duration-150 ease-out ${
-                          isSelected
-                            ? 'bg-[var(--accent-soft)] border-[var(--accent-primary)] text-[var(--ink-primary)] font-medium'
-                            : 'border-[var(--border-hairline)] bg-[var(--surface-primary)] hover:bg-[var(--surface-subtle)]/60 text-[var(--ink-secondary)]'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name={`exam-mcq-${currentQ.id}`}
-                          checked={isSelected}
-                          onChange={() => {
-                            setAnswers({
-                              ...answers,
-                              [currentQ.id]: {
-                                questionId: currentQ.id,
-                                type: 'multiple_choice',
-                                selectedOption: idx,
-                                selectedOptionText: opt,
-                              },
-                            });
-                          }}
-                          className="mt-1 w-4 h-4 text-[var(--accent-primary)] focus:ring-[var(--accent-primary)] shrink-0"
-                        />
-                        <span className={largeFont ? 'text-[1.0625rem] leading-relaxed' : 'type-body'}>
-                          {opt}
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* TRUE / FALSE */}
-              {currentQ.type === 'true_false' && (
-                <div
-                  role="radiogroup"
-                  aria-label="Chọn nhận định Đúng hoặc Sai"
-                  className="grid grid-cols-2 p-1 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-hairline)] max-w-md"
-                >
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={answers[currentQ.id]?.selectedBool === true}
-                    onClick={() => {
-                      setAnswers({
-                        ...answers,
-                        [currentQ.id]: {
-                          questionId: currentQ.id,
-                          type: 'true_false',
-                          selectedBool: true,
-                        },
-                      });
-                    }}
-                    className={`py-2.5 rounded-lg type-body font-semibold transition-colors duration-150 ease-out ${
-                      answers[currentQ.id]?.selectedBool === true
-                        ? 'bg-[var(--surface-primary)] text-[var(--accent-primary)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
-                        : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
-                    }`}
-                  >
-                    Đúng
-                  </button>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={answers[currentQ.id]?.selectedBool === false}
-                    onClick={() => {
-                      setAnswers({
-                        ...answers,
-                        [currentQ.id]: {
-                          questionId: currentQ.id,
-                          type: 'true_false',
-                          selectedBool: false,
-                        },
-                      });
-                    }}
-                    className={`py-2.5 rounded-lg type-body font-semibold transition-colors duration-150 ease-out ${
-                      answers[currentQ.id]?.selectedBool === false
-                        ? 'bg-[var(--surface-primary)] text-[var(--accent-primary)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
-                        : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
-                    }`}
-                  >
-                    Sai
-                  </button>
-                </div>
+              {currentQ.type !== 'essay' && (
+                <ExerciseBody
+                  question={currentQ}
+                  largeFont={largeFont}
+                  clozeInputs={answers[currentQ.id]?.clozeAnswers || {}}
+                  onChangeCloze={(blankId, val) => {
+                    const prev = answers[currentQ.id]?.clozeAnswers || {};
+                    setAnswers({
+                      ...answers,
+                      [currentQ.id]: {
+                        ...(answers[currentQ.id] || { questionId: currentQ.id, type: 'cloze' }),
+                        clozeAnswers: { ...prev, [blankId]: val },
+                      },
+                    });
+                  }}
+                  subOptionAnswers={answers[currentQ.id]?.subOptionAnswers || {}}
+                  onSelectSubOption={(itemId, optIdx) => {
+                    const prev = answers[currentQ.id]?.subOptionAnswers || {};
+                    setAnswers({
+                      ...answers,
+                      [currentQ.id]: {
+                        ...(answers[currentQ.id] || { questionId: currentQ.id, type: 'multiple_choice' }),
+                        subOptionAnswers: { ...prev, [itemId]: optIdx },
+                      },
+                    });
+                  }}
+                  subBoolAnswers={answers[currentQ.id]?.subBoolAnswers || {}}
+                  onSelectSubBool={(itemId, val) => {
+                    const prev = answers[currentQ.id]?.subBoolAnswers || {};
+                    setAnswers({
+                      ...answers,
+                      [currentQ.id]: {
+                        ...(answers[currentQ.id] || { questionId: currentQ.id, type: 'true_false' }),
+                        subBoolAnswers: { ...prev, [itemId]: val },
+                      },
+                    });
+                  }}
+                />
               )}
 
               {/* ESSAY */}
@@ -1539,9 +1186,9 @@ export const ExamEngine: React.FC<ExamEngineProps> = ({
                       </div>
                     )}
 
-                    <div className="pt-3 border-t border-[var(--border-hairline)]/70 space-y-1.5 max-w-[65ch]">
+                    <div className="pt-3 border-t border-[var(--border-hairline)]/70 space-y-1.5 max-w-[68ch]">
                       <p className="type-sm font-semibold text-[var(--semantic-success)]">
-                        Căn cứ pháp lý: {q.legalGround}
+                        Tham chiếu: {q.legalGround}
                       </p>
                       <p className="type-body text-[var(--ink-secondary)]">{q.explanation}</p>
                     </div>

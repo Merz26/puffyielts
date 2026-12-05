@@ -7,10 +7,13 @@ import {
   Bookmark,
   BookmarkCheck,
 } from 'lucide-react';
-import { DURATION_TABLE, DISPUTE_CASES, FLASHCARDS, CHAPTERS, QUESTIONS } from '../../data/ipLawData';
-import { IMK_SUMMARY_TABLE, IMK_CASES, IMK_FLASHCARDS, IMK_CHAPTERS, IMK_QUESTIONS } from '../../data/imkData';
-import { TMA301_SUMMARY_TABLE, TMA301_CASES, TMA301_FLASHCARDS, TMA301_CHAPTERS, TMA301_QUESTIONS } from '../../data/tma301Data';
-import { GDTMQT_SUMMARY_TABLE, GDTMQT_CASES, GDTMQT_FLASHCARDS, GDTMQT_CHAPTERS, GDTMQT_QUESTIONS } from '../../data/gdtmqtData';
+import {
+  DESC1C2_SUMMARY_TABLE,
+  DESC1C2_CASES,
+  DESC1C2_FLASHCARDS,
+  DESC1C2_CHAPTERS,
+  DESC1C2_QUESTIONS,
+} from '../../data/desC1C2Data';
 import { SubjectId } from '../../types';
 import { UserStudyData } from '../../utils/storage';
 import { LearningHeatmap } from './LearningHeatmap';
@@ -28,48 +31,13 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({
   onUpdateStudyData,
   subTab,
   setSubTab,
-  activeSubject = 'shtt',
+  activeSubject = 'desc1c2',
 }) => {
-  const currentDurationTable =
-    activeSubject === 'gdtmqt'
-      ? GDTMQT_SUMMARY_TABLE
-      : activeSubject === 'tma301'
-      ? TMA301_SUMMARY_TABLE
-      : activeSubject === 'imk'
-      ? IMK_SUMMARY_TABLE
-      : DURATION_TABLE;
-  const currentDisputeCases =
-    activeSubject === 'gdtmqt'
-      ? GDTMQT_CASES
-      : activeSubject === 'tma301'
-      ? TMA301_CASES
-      : activeSubject === 'imk'
-      ? IMK_CASES
-      : DISPUTE_CASES;
-  const currentFlashcards =
-    activeSubject === 'gdtmqt'
-      ? GDTMQT_FLASHCARDS
-      : activeSubject === 'tma301'
-      ? TMA301_FLASHCARDS
-      : activeSubject === 'imk'
-      ? IMK_FLASHCARDS
-      : FLASHCARDS;
-  const currentChapters =
-    activeSubject === 'gdtmqt'
-      ? GDTMQT_CHAPTERS
-      : activeSubject === 'tma301'
-      ? TMA301_CHAPTERS
-      : activeSubject === 'imk'
-      ? IMK_CHAPTERS
-      : CHAPTERS;
-  const currentQuestions =
-    activeSubject === 'gdtmqt'
-      ? GDTMQT_QUESTIONS
-      : activeSubject === 'tma301'
-      ? TMA301_QUESTIONS
-      : activeSubject === 'imk'
-      ? IMK_QUESTIONS
-      : QUESTIONS;
+  const currentDurationTable = DESC1C2_SUMMARY_TABLE;
+  const currentDisputeCases = DESC1C2_CASES;
+  const currentFlashcards = DESC1C2_FLASHCARDS;
+  const currentChapters = DESC1C2_CHAPTERS;
+  const currentQuestions = DESC1C2_QUESTIONS;
 
   const [durationSearch, setDurationSearch] = useState('');
   const [selectedDurationCategory, setSelectedDurationCategory] = useState<string>('all');
@@ -143,47 +111,13 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({
   const overallAccuracy =
     totalAttempted > 0 ? Math.round((totalCorrect / totalAttempted) * 100) : 0;
 
-  const subjectTitle =
-    activeSubject === 'gdtmqt'
-      ? 'Ôn tập và tra cứu GDTMQT'
-      : activeSubject === 'tma301'
-      ? 'Ôn tập và tra cứu TMA301'
-      : activeSubject === 'imk'
-      ? 'Ôn tập và tra cứu IMK'
-      : 'Ôn tập và tra cứu SHTT';
-
+  const subjectTitle = 'Ôn tập và tra cứu DesC1&C2';
   const subjectSubtitle =
-    activeSubject === 'gdtmqt'
-      ? 'Tra cứu Incoterms 2020, tình huống tranh chấp ngoại thương, flashcard thuật ngữ và tiến độ học tập.'
-      : activeSubject === 'tma301'
-      ? 'Tra cứu công thức thuế quan, án lệ WTO, flashcard thuật ngữ và theo dõi tiến độ học tập.'
-      : activeSubject === 'imk'
-      ? 'Tra cứu ma trận chiến lược, tình huống thực tiễn, flashcard thuật ngữ và tiến độ học tập.'
-      : 'Tra cứu thời hạn bảo hộ, án lệ tranh chấp, flashcard pháp lý và theo dõi tiến độ học tập.';
+    'Tra cứu ngữ pháp C1–C2, ghi chú cách dùng chuyên sâu, flashcard từ vựng & thành ngữ và tiến độ làm bài tập.';
 
   const tabs: { id: 'cases' | 'duration' | 'flashcards' | 'progress'; label: string }[] = [
-    {
-      id: 'cases',
-      label:
-        activeSubject === 'gdtmqt'
-          ? 'Tình huống tranh chấp'
-          : activeSubject === 'tma301'
-          ? 'Án lệ WTO'
-          : activeSubject === 'imk'
-          ? 'Case study IMK'
-          : 'Án lệ tranh chấp',
-    },
-    {
-      id: 'duration',
-      label:
-        activeSubject === 'gdtmqt'
-          ? 'Bảng Incoterms'
-          : activeSubject === 'tma301'
-          ? 'Bảng công thức'
-          : activeSubject === 'imk'
-          ? 'Bảng tra cứu'
-          : 'Thời hạn bảo hộ',
-    },
+    { id: 'cases', label: 'Ghi chú ngữ pháp' },
+    { id: 'duration', label: 'Bảng tra cứu' },
     { id: 'flashcards', label: 'Flashcard' },
     { id: 'progress', label: 'Tiến độ' },
   ];
@@ -271,30 +205,10 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({
               <table className="w-full text-left border-collapse">
                 <thead className="bg-[var(--surface-subtle)]/70 border-b border-[var(--border-hairline)]">
                   <tr className="type-sm font-semibold text-[var(--ink-muted)]">
-                    <th className="py-3.5 px-5">
-                      {activeSubject === 'gdtmqt'
-                        ? 'Quy tắc hoặc nội dung'
-                        : activeSubject === 'tma301'
-                        ? 'Khái niệm và công thức'
-                        : activeSubject === 'imk'
-                        ? 'Chiến lược và mô hình'
-                        : 'Đối tượng bảo hộ'}
-                    </th>
-                    <th className="py-3.5 px-5">
-                      {activeSubject === 'gdtmqt'
-                        ? 'Chuyển rủi ro và chi phí'
-                        : activeSubject === 'tma301'
-                        ? 'Công thức định lượng'
-                        : 'Thời hạn bảo hộ'}
-                    </th>
-                    <th className="py-3.5 px-5">
-                      {activeSubject === 'gdtmqt'
-                        ? 'Thông quan và bảo hiểm'
-                        : activeSubject === 'tma301'
-                        ? 'Cơ chế tác động'
-                        : 'Gia hạn và duy trì'}
-                    </th>
-                    <th className="py-3.5 px-5">Căn cứ pháp lý</th>
+                    <th className="py-3.5 px-5">Chuyên đề ngữ pháp / từ vựng</th>
+                    <th className="py-3.5 px-5">Cấu trúc & Cách dùng chính</th>
+                    <th className="py-3.5 px-5">Lưu ý phân biệt</th>
+                    <th className="py-3.5 px-5">Unit tham chiếu</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-hairline)]">
@@ -404,32 +318,32 @@ export const ReviewCenter: React.FC<ReviewCenterProps> = ({
               <div className="divide-y divide-[var(--border-hairline)] max-w-[65ch]">
                 <section className="pb-5 space-y-1.5">
                   <h3 className="type-body font-semibold text-[var(--ink-primary)] font-body">
-                    Tóm tắt vụ việc
+                    Tổng quan trọng tâm
                   </h3>
                   <p className="type-body text-[var(--ink-secondary)]">{activeCase.summary}</p>
                 </section>
 
                 <section className="py-5 space-y-1.5">
                   <h3 className="type-body font-semibold text-[var(--semantic-warn)] font-body">
-                    Điểm tranh chấp chính
+                    Lỗi thường gặp & Điểm dễ nhầm
                   </h3>
                   <p className="type-body text-[var(--ink-secondary)]">{activeCase.conflictPoint}</p>
                 </section>
 
                 <section className="py-5 space-y-1.5">
                   <h3 className="type-body font-semibold text-[var(--semantic-success)] font-body">
-                    Phán quyết và lập luận
+                    Cách xử lý chuẩn C1–C2
                   </h3>
                   <p className="type-body text-[var(--ink-secondary)]">{activeCase.resolution}</p>
                 </section>
 
                 <section className="pt-5 space-y-2">
                   <h3 className="type-body font-semibold text-[var(--accent-primary)] font-body">
-                    Bài học pháp lý rút ra
+                    Mẹo ghi nhớ khi làm bài
                   </h3>
                   <p className="type-body text-[var(--ink-primary)]">{activeCase.legalLesson}</p>
                   <p className="type-sm text-[var(--ink-muted)] tabular-nums pt-1">
-                    Căn cứ điều luật: {activeCase.keyArticles}
+                    Phạm vi bài tập: {activeCase.keyArticles}
                   </p>
                 </section>
               </div>

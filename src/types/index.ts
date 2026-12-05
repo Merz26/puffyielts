@@ -1,8 +1,39 @@
 export type QuestionType = 'cloze' | 'multiple_choice' | 'true_false' | 'essay';
 
-export type ChapterId = 'ch1' | 'ch2' | 'ch3' | 'ch4' | 'ch5' | 'ch6' | 'ch7';
+export type ChapterId =
+  | 'u1'
+  | 'u2'
+  | 'r1'
+  | 'u3'
+  | 'u4'
+  | 'r2'
+  | 'u5'
+  | 'u6'
+  | 'r3'
+  | 'u7'
+  | 'u8'
+  | 'r4'
+  | 'u9'
+  | 'u10'
+  | 'r5';
 
-export type SubjectId = 'shtt' | 'imk' | 'tma301' | 'gdtmqt';
+export type SubjectId = 'desc1c2';
+
+export interface McqSubItem {
+  id: number;
+  prompt: string;
+  options: string[];
+  correctOptionIndex: number;
+  acceptableOptionIndices?: number[];
+  explanation?: string;
+}
+
+export interface TfSubItem {
+  id: number;
+  prompt: string;
+  correctBool: boolean;
+  explanation?: string;
+}
 
 export interface Question {
   id: string;
@@ -10,24 +41,29 @@ export interface Question {
   chapterTitle: string;
   topic: string;
   type: QuestionType;
-  lawReference: string; // e.g. "Điều 72 - Điều kiện bảo hộ nhãn hiệu"
+  lawReference: string; // e.g. "Unit 1 · Exercise A"
   title: string;
-  content: string; // text or prompt
-  // For Cloze
+  content: string; // exercise instruction or prompt
+  wordBox?: string; // optional word box / boxes shown above items
+  passage?: string; // optional reading passage for passage-based MCQ exercises
+  // For Cloze (single passage or grouped numbered sentences)
   clozeTemplate?: string; // Text with placeholders like {{1}}, {{2}}
   clozeBlanks?: {
     id: number;
     answer: string;
     acceptableAnswers?: string[];
     hint?: string;
+    itemLabel?: string;
   }[];
-  // For Multiple Choice
+  // For Multiple Choice (single or grouped exercise section)
   options?: string[];
   correctOptionIndex?: number;
   correctOptionText?: string;
-  // For True / False
+  mcqItems?: McqSubItem[];
+  // For True / False (single or grouped exercise section)
   correctBool?: boolean;
-  // Explanations and Legal Grounds
+  tfItems?: TfSubItem[];
+  // Explanations and Reference
   legalGround: string;
   explanation: string;
   // For Essay / Case Study
@@ -68,6 +104,8 @@ export interface PlayerAnswer {
   selectedOptionText?: string;
   selectedBool?: boolean;
   clozeAnswers?: Record<number, string>;
+  subOptionAnswers?: Record<number, number>;
+  subBoolAnswers?: Record<number, boolean>;
   essayText?: string;
   legalReasoningText?: string;
   isCorrect?: boolean;
@@ -100,7 +138,7 @@ export interface RoomConfig {
   chapters: ChapterId[];
   specificTopics?: string[];
   perTypeCounts?: Record<QuestionType, number>;
-  questionSource?: 'all' | 'google_docs' | 'bank_b' | 'core' | 'unattempted' | 'wrong' | 'bookmarked';
+  questionSource?: 'all' | 'grammar' | 'vocabulary' | 'review' | 'unattempted' | 'wrong' | 'bookmarked';
   subject?: SubjectId;
 }
 

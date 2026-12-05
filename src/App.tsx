@@ -26,12 +26,7 @@ function parseUrlNavigation(): {
     const searchParams = new URLSearchParams(window.location.search);
     const hash = window.location.hash || '';
 
-    let sub: SubjectId = getActiveSubject();
-    const urlSub = (searchParams.get('subject') || searchParams.get('course') || '').toLowerCase();
-    if (urlSub === 'gdtmqt') sub = 'gdtmqt';
-    else if (urlSub === 'tma301' || urlSub === 'tma' || urlSub === 'itl') sub = 'tma301';
-    else if (urlSub === 'imk') sub = 'imk';
-    else if (urlSub === 'shtt') sub = 'shtt';
+    const sub: SubjectId = getActiveSubject();
 
     // Check room code in query params (?room=... or ?r=... or ?join=...)
     let room = searchParams.get('room') || searchParams.get('r') || searchParams.get('join');
@@ -62,7 +57,7 @@ function parseUrlNavigation(): {
   } catch (err) {
     console.error('Error parsing URL navigation:', err);
   }
-  return { tab: 'study', roomCode: null, subject: 'shtt' };
+  return { tab: 'study', roomCode: null, subject: 'desc1c2' };
 }
 
 export default function App() {

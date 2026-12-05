@@ -138,3 +138,138 @@ export function isContentDuplicatedInTitle(title?: string, content?: string): bo
   }
   return strippedTitle === normContent;
 }
+
+/**
+ * Normalize English student input for cloze grading:
+ * trims whitespace, collapses spaces, lowercases, and normalizes typographic apostrophes.
+ */
+export function normalizeAnswerText(raw?: string): string {
+  return (raw || '')
+    .replace(/[’‘`]/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+export function isClozeBlankMatch(
+  userValue: string | undefined,
+  blank: { answer: string; acceptableAnswers?: string[] } | undefined
+): boolean {
+  if (!blank) return false;
+  const val = normalizeAnswerText(userValue);
+  if (!val) return false;
+  const valid = [blank.answer, ...(blank.acceptableAnswers || [])].map((s) =>
+    normalizeAnswerText(s)
+  );
+  return valid.includes(val);
+}
+
+/**
+ * Evaluate a single or grouped Question against user answers.
+ * Returns { correctCount, totalItems, ratio, isCorrect } where ratio is in [0, 1].
+ */
+export function evaluateExerciseAnswer(
+  q: Question,
+  input: {
+    selectedOption?: number | null;
+    selectedOptionText?: string | null;
+    selectedBool?: boolean | null;
+    clozeInputs?: Record<number, string>;
+    subOptionAnswers?: Record<number, number>;
+    subBoolAnswers?: Record<number, boolean>;
+  }
+): { correctCount: number; totalItems: number; ratio: number; isCorrect: boolean } {
+  if (q.type === 'multiple_choice') {
+    if (q.mcqItems && q.mcqItems.length > 0) {
+      let correctCount = 0;
+      q.mcqItems.forEach((item) => {
+        const chosen = input.subOptionAnswers?.[item.id];
+        if (chosen === undefined) return;
+        const valid = [item.correctOptionIndex, ...(item.acceptableOptionIndices || [])];
+        if (valid.includes(chosen)) correctCount++;
+      });
+      const totalItems = q.mcqItems.length;
+      const ratio = totalItems > 0 ? correctCount / totalItems : 0;
+      return { correctCount, totalItems, ratio, isCorrect: ratio >= 0.8 };
+    }
+    const chosenText =
+      input.selectedOption !== null && input.selectedOption !== undefined && q.options
+        ? q.options[input.selectedOption]
+        : input.selectedOptionText || null;
+    const correctText =
+      q.correctOptionIndex !== undefined && q.options
+        ? q.options[q.correctOptionIndex]
+        : undefined;
+    const ok = chosenText !== null && chosenText !== undefined && chosenText === correctText;
+    return { correctCount: ok ? 1 : 0, totalItems: 1, ratio: ok ? 1 : 0, isCorrect: ok };
+  }
+
+  if (q.type === 'true_false') {
+    if (q.tfItems && q.tfItems.length > 0) {
+      let correctCount = 0;
+      q.tfItems.forEach((item) => {
+        if (input.subBoolAnswers?.[item.id] === item.correctBool) {
+          correctCount++;
+        }
+      });
+      const totalItems = q.tfItems.length;
+      const ratio = totalItems > 0 ? correctCount / totalItems : 0;
+      return { correctCount, totalItems, ratio, isCorrect: ratio >= 0.8 };
+    }
+    const ok = input.selectedBool === q.correctBool;
+    return { correctCount: ok ? 1 : 0, totalItems: 1, ratio: ok ? 1 : 0, isCorrect: ok };
+  }
+
+  if (q.type === 'cloze') {
+    const blanks = q.clozeBlanks || [];
+    let correctCount = 0;
+    blanks.forEach((b) => {
+      if (isClozeBlankMatch(input.clozeInputs?.[b.id], b)) {
+        correctCount++;
+      }
+    });
+    const totalItems = blanks.length;
+    const ratio = totalItems > 0 ? correctCount / totalItems : 0;
+    return { correctCount, totalItems, ratio, isCorrect: ratio >= 0.8 };
+  }
+
+  return { correctCount: 0, totalItems: 1, ratio: 0, isCorrect: false };
+}
+
+export function getExerciseTotalItems(q: Question): number {
+  if (q.type === 'cloze') return q.clozeBlanks?.length || 1;
+  if (q.type === 'multiple_choice') return q.mcqItems?.length || 1;
+  if (q.type === 'true_false') return q.tfItems?.length || 1;
+  return 1;
+}
+
+export function getExerciseAnsweredCount(
+  q: Question,
+  input: {
+    selectedOption?: number | null;
+    selectedBool?: boolean | null;
+    clozeInputs?: Record<number, string>;
+    subOptionAnswers?: Record<number, number>;
+    subBoolAnswers?: Record<number, boolean>;
+    essayText?: string;
+  }
+): number {
+  if (q.type === 'cloze') {
+    const blanks = q.clozeBlanks || [];
+    return blanks.filter((b) => (input.clozeInputs?.[b.id] || '').trim().length > 0).length;
+  }
+  if (q.type === 'multiple_choice') {
+    if (q.mcqItems && q.mcqItems.length > 0) {
+      return q.mcqItems.filter((item) => input.subOptionAnswers?.[item.id] !== undefined).length;
+    }
+    return input.selectedOption !== null && input.selectedOption !== undefined ? 1 : 0;
+  }
+  if (q.type === 'true_false') {
+    if (q.tfItems && q.tfItems.length > 0) {
+      return q.tfItems.filter((item) => input.subBoolAnswers?.[item.id] !== undefined).length;
+    }
+    return input.selectedBool !== null && input.selectedBool !== undefined ? 1 : 0;
+  }
+  return input.essayText?.trim() ? 1 : 0;
+}
+

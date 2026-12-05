@@ -6,12 +6,9 @@ import { fileURLToPath } from 'url';
 import fs from 'fs';
 import dotenv from 'dotenv';
 import { GoogleGenAI, Type } from '@google/genai';
-import { QUESTIONS } from './src/data/ipLawData.ts';
-import { IMK_QUESTIONS } from './src/data/imkData.ts';
-import { TMA301_QUESTIONS } from './src/data/tma301Data.ts';
-import { GDTMQT_QUESTIONS } from './src/data/gdtmqtData.ts';
+import { DESC1C2_CHAPTERS, DESC1C2_QUESTIONS } from './src/data/desC1C2Data.ts';
 import { GameRoom, Player, Question, GeminiEvaluation, RoomConfig, QuestionType } from './src/types/index.ts';
-import { randomizeQuestions } from './src/utils/questionUtils.ts';
+import { evaluateExerciseAnswer, randomizeQuestions } from './src/utils/questionUtils.ts';
 
 dotenv.config();
 
@@ -56,47 +53,22 @@ async function gradeEssayWithGemini(
   legalGround: string,
   studentAnswer: string
 ): Promise<GeminiEvaluation> {
-  const isGDTMQT =
-    questionTitle.toLowerCase().includes('gdtmqt') ||
-    legalGround.includes('Incoterms') ||
-    legalGround.includes('UCP 600') ||
-    legalGround.includes('GDTMQT') ||
-    legalGround.includes('CISG 1980');
-  const isTMA = !isGDTMQT && (questionTitle.toLowerCase().includes('tma') || legalGround.includes('WTO') || legalGround.includes('GATT') || legalGround.includes('CISG') || legalGround.includes('Krugman'));
-  const isIMK = questionTitle.toLowerCase().includes('imk') || legalGround.toLowerCase().includes('marketing') || legalGround.toLowerCase().includes('hollensen');
-  const roleTitle = isGDTMQT
-    ? 'Chuyên gia & Giảng viên môn Giao dịch Thương mại Quốc tế (GDTMQT), am hiểu sâu sắc về Incoterms 2020, CISG 1980, UCP 600, Hợp đồng ngoại thương và Chứng từ vận tải biển'
-    : isTMA
-    ? 'Chuyên gia & Giảng viên môn Chính sách Thương mại Quốc tế (TMA301), am hiểu sâu sắc về WTO, GATT, CISG, Incoterms và Kinh tế Quốc tế'
-    : isIMK
-    ? 'Chuyên gia & Giảng viên môn Marketing Quốc tế (IMK)'
-    : 'Trưởng khoa kiêm Trọng tài viên chuyên ngành Pháp luật Sở hữu trí tuệ Việt Nam';
+  const prompt = `You are a Cambridge C1 Advanced / C2 Proficiency (Destination C1 & C2) English examiner.
+Evaluate the student's written answer based on the prompt and official reference:
 
-  const prompt = `Bạn là ${roleTitle}.
-Hãy chấm điểm và đánh giá bài làm tự luận của sinh viên dựa trên đề bài và đáp án chuẩn sau:
-
-ĐỀ BÀI:
+TASK:
 ${questionTitle}
-Nội dung câu hỏi: ${questionPrompt}
-Căn cứ chuẩn: ${legalGround}
-Đáp án mẫu chuẩn: ${modelAnswer}
+Prompt: ${questionPrompt}
+Unit Reference: ${legalGround}
+Model Answer: ${modelAnswer}
 
-BÀI LÀM CỦA THÍ SINH:
-"${studentAnswer.trim() || '(Thí sinh không làm bài)'}"
+STUDENT ANSWER:
+"${studentAnswer.trim() || '(No answer submitted)'}"
 
-HÃY ĐÁNH GIÁ THEO 3 TIÊU CHÍ CỐT LÕI:
-${isGDTMQT
-  ? '1. Căn cứ pháp lý & tập quán quốc tế viện dẫn (Incoterms 2020, CISG 1980, UCP 600, Luật Thương mại 2005, nghiệp vụ giao nhận & chứng từ XNK).'
-  : isTMA
-  ? '1. Căn cứ lý thuyết & pháp lý viện dẫn (Học thuyết kinh tế Krugman/Ricardo/H-O, quy định WTO/GATT, điều khoản CISG/Incoterms).'
-  : isIMK
-  ? '1. Căn cứ lý thuyết & mô hình viện dẫn (Mô hình Hollensen, ma trận thị trường, 4P quốc tế, chiến lược thâm nhập).'
-  : '1. Căn cứ pháp lý viện dẫn (Đúng điều luật, khoản, điểm của Luật SHTT 2005 sửa đổi 2022, Nghị định liên quan).'}
-2. Tính logic và độ chính xác của lập luận (Tính toán định lượng chuẩn xác nếu có số liệu, phân tích rõ cơ chế tác động kinh tế/pháp lý).
-3. Kết luận phương án giải quyết (Đưa ra kết luận rõ ràng, đúng đắn và khuyến nghị thực tiễn).
-
-Thang điểm từ 0.0 đến 10.0 (tối đa 1 chữ số thập phân).
-Cung cấp nhận xét chuyên sâu, văn phong sư phạm chuẩn mực.`;
+Evaluate on 3 criteria (scale 0.0 to 10.0, 1 decimal max):
+1. Grammar & Vocabulary accuracy (correct tense, structure, collocation, register).
+2. Coherence & Task fulfilment (logical reasoning and completeness).
+3. Constructive feedback and a polished C1/C2 model response.`;
 
   try {
     if (!process.env.GEMINI_API_KEY) {
@@ -104,7 +76,7 @@ Cung cấp nhận xét chuyên sâu, văn phong sư phạm chuẩn mực.`;
     }
 
     const response = await ai.models.generateContent({
-      model: 'gemini-3.8-flash',
+      model: 'gemini-4-hydrogen',
       contents: prompt,
       config: {
         responseMimeType: 'application/json',
@@ -113,23 +85,23 @@ Cung cấp nhận xét chuyên sâu, văn phong sư phạm chuẩn mực.`;
           properties: {
             score: {
               type: Type.NUMBER,
-              description: 'Điểm số từ 0.0 đến 10.0',
+              description: 'Score from 0.0 to 10.0',
             },
             legal_basis_evaluation: {
               type: Type.STRING,
-              description: 'Đánh giá việc viện dẫn điều luật, căn cứ pháp lý',
+              description: 'Grammar and vocabulary accuracy evaluation',
             },
             argument_evaluation: {
               type: Type.STRING,
-              description: 'Đánh giá tính logic, lập luận và phân tích',
+              description: 'Coherence and task fulfilment evaluation',
             },
             feedback: {
               type: Type.STRING,
-              description: 'Nhận xét ưu điểm, thiếu sót và định hướng cải thiện',
+              description: 'Strengths, gaps, and actionable improvement advice',
             },
             suggested_answer: {
               type: Type.STRING,
-              description: 'Văn bản mẫu gợi ý cách lập luận chuẩn xác',
+              description: 'Polished C1/C2 suggested answer',
             },
           },
           required: [
@@ -146,14 +118,13 @@ Cung cấp nhận xét chuyên sâu, văn phong sư phạm chuẩn mực.`;
     const parsed = JSON.parse(response.text || '{}');
     return {
       score: typeof parsed.score === 'number' ? parsed.score : 7.0,
-      legal_basis_evaluation: parsed.legal_basis_evaluation || 'Đã đề cập một số căn cứ pháp lý.',
-      argument_evaluation: parsed.argument_evaluation || 'Lập luận tương đối phù hợp với tình huống.',
-      feedback: parsed.feedback || 'Cần làm rõ thêm mối quan hệ nhân quả và điều khoản bổ sung.',
+      legal_basis_evaluation: parsed.legal_basis_evaluation || 'Good use of C1/C2 grammar and vocabulary.',
+      argument_evaluation: parsed.argument_evaluation || 'Clear and coherent response.',
+      feedback: parsed.feedback || 'Review collocations and tense precision for higher accuracy.',
       suggested_answer: parsed.suggested_answer || modelAnswer,
     };
   } catch (err) {
     console.warn('Gemini grading fallback used:', err);
-    // Intelligent heuristic evaluation fallback if API is unavailable
     const length = studentAnswer.trim().length;
     let score = 5.0;
     if (length > 200) score = 8.0;
@@ -163,9 +134,9 @@ Cung cấp nhận xét chuyên sâu, văn phong sư phạm chuẩn mực.`;
 
     return {
       score,
-      legal_basis_evaluation: 'Viện dẫn điều luật căn bản của Luật SHTT Việt Nam.',
-      argument_evaluation: 'Đã phân tích các khía cạnh chủ yếu của hành vi và quyền của chủ thể.',
-      feedback: 'Bài làm có hướng tiếp cận tốt. Hãy chú ý trích dẫn cụ thể từng khoản và điểm của điều luật để đạt điểm tối đa.',
+      legal_basis_evaluation: 'Reviewed against Destination C1 & C2 grammar and vocabulary standards.',
+      argument_evaluation: 'Response addresses the core exercise prompt.',
+      feedback: 'Compare your answer carefully with the official Destination C1 & C2 Answer Key.',
       suggested_answer: modelAnswer,
     };
   }
@@ -192,48 +163,16 @@ app.post('/api/grade-essay', async (req, res) => {
 const rooms: Record<string, GameRoom> = {};
 const playerSockets: Record<string, WebSocket> = {};
 
-// Helper to filter questions based on room configuration
+// Helper to filter grouped exercise sections based on room configuration
 function selectQuestionsForRoom(config: RoomConfig): Question[] {
-  let basePool = config.subject === 'gdtmqt'
-    ? [...GDTMQT_QUESTIONS]
-    : config.subject === 'tma301'
-    ? [...TMA301_QUESTIONS]
-    : config.subject === 'imk'
-    ? [...IMK_QUESTIONS]
-    : [...QUESTIONS];
+  let basePool = [...DESC1C2_QUESTIONS];
 
-  if (config.subject === 'gdtmqt') {
-    if (config.questionSource === 'bank_b') {
-      basePool = basePool.filter((q) => q.type === 'multiple_choice');
-    } else if (config.questionSource === 'google_docs') {
-      basePool = basePool.filter((q) => q.type === 'essay');
-    } else if (config.questionSource === 'core') {
-      basePool = basePool.filter((q) => q.type === 'true_false' || q.type === 'cloze');
-    }
-  } else if (config.subject === 'tma301') {
-    if (config.questionSource === 'bank_b') {
-      basePool = basePool.filter((q) => q.type === 'multiple_choice');
-    } else if (config.questionSource === 'google_docs') {
-      basePool = basePool.filter((q) => q.type === 'essay');
-    } else if (config.questionSource === 'core') {
-      basePool = basePool.filter((q) => q.difficulty === 'hard');
-    }
-  } else if (config.subject === 'imk') {
-    if (config.questionSource === 'bank_b') {
-      basePool = basePool.filter((q) => q.type === 'multiple_choice');
-    } else if (config.questionSource === 'google_docs') {
-      basePool = basePool.filter((q) => q.type === 'essay');
-    } else if (config.questionSource === 'core') {
-      basePool = basePool.filter((q) => q.type === 'true_false' || q.type === 'cloze');
-    }
-  } else {
-    if (config.questionSource === 'google_docs') {
-      basePool = basePool.filter((q) => (q as any).sourceDataset === 'google_docs' || (q as any).sourceDataset === 'exam_113' || q.id.startsWith('q-bode-'));
-    } else if (config.questionSource === 'bank_b') {
-      basePool = basePool.filter((q) => q.id.startsWith('q-tnb-'));
-    } else if (config.questionSource === 'core') {
-      basePool = basePool.filter((q) => q.id.startsWith('q-ch'));
-    }
+  if (config.questionSource === 'grammar') {
+    basePool = basePool.filter((q) => q.sourceDataset === 'grammar');
+  } else if (config.questionSource === 'vocabulary') {
+    basePool = basePool.filter((q) => q.sourceDataset === 'vocabulary');
+  } else if (config.questionSource === 'review') {
+    basePool = basePool.filter((q) => q.sourceDataset === 'review');
   }
 
   // If perTypeCounts is provided and contains values > 0
@@ -304,8 +243,21 @@ function broadcastToRoom(roomId: string, message: any) {
   });
 }
 
-// WebSocket server setup
-const wss = new WebSocketServer({ server, path: '/ws' });
+// WebSocket server setup (noServer so Vite's HMR WebSocket on '/' is never blocked)
+const wss = new WebSocketServer({ noServer: true });
+
+server.on('upgrade', (request, socket, head) => {
+  try {
+    const pathname = new URL(request.url || '/', 'http://localhost').pathname;
+    if (pathname === '/ws') {
+      wss.handleUpgrade(request, socket, head, (ws) => {
+        wss.emit('connection', ws, request);
+      });
+    }
+  } catch {
+    // Ignore malformed upgrade URLs; let other listeners handle non-/ws upgrades
+  }
+});
 
 wss.on('connection', (ws: WebSocket) => {
   let currentPlayerId: string | null = null;
@@ -331,12 +283,12 @@ wss.on('connection', (ws: WebSocket) => {
               pinCode: config.pinCode || '',
               maxPlayers: config.maxPlayers || 6,
               timeLimitMinutes: config.timeLimitMinutes ?? 15,
-              questionCount: config.questionCount || 10,
-              questionTypes: config.questionTypes || ['multiple_choice', 'essay', 'true_false', 'cloze'],
-              chapters: config.chapters || ['ch1', 'ch2', 'ch3', 'ch4', 'ch5'],
+              questionCount: config.questionCount || 5,
+              questionTypes: config.questionTypes || ['cloze', 'multiple_choice', 'true_false'],
+              chapters: config.chapters || DESC1C2_CHAPTERS.map((c) => c.id),
               perTypeCounts: config.perTypeCounts,
               questionSource: config.questionSource,
-              subject: config.subject,
+              subject: config.subject || 'desc1c2',
             },
             status: 'waiting',
             hostId: hostPlayer.id,
@@ -486,52 +438,24 @@ wss.on('connection', (ws: WebSocket) => {
           player.submittedAt = Date.now();
           player.answers = answers || {};
 
-          // Auto-calculate objective scores (multiple_choice, cloze, true_false)
+          // Auto-calculate objective scores (single and grouped exercises)
           let autoScore = 0;
-          let maxObjectiveScore = 0;
 
           room.questions.forEach((q) => {
             const ans = player.answers[q.id];
-            if (!ans) return;
+            if (!ans || q.type === 'essay') return;
 
-            if (q.type === 'multiple_choice') {
-              maxObjectiveScore += 1;
-              if (ans.selectedOption === q.correctOptionIndex) {
-                ans.isCorrect = true;
-                ans.score = 1;
-                autoScore += 1;
-              } else {
-                ans.isCorrect = false;
-                ans.score = 0;
-              }
-            } else if (q.type === 'true_false') {
-              maxObjectiveScore += 1;
-              if (ans.selectedBool === q.correctBool) {
-                ans.isCorrect = true;
-                ans.score = 1;
-                autoScore += 1;
-              } else {
-                ans.isCorrect = false;
-                ans.score = 0;
-              }
-            } else if (q.type === 'cloze') {
-              maxObjectiveScore += 1;
-              const blanks = q.clozeBlanks || [];
-              let correctBlanks = 0;
-              blanks.forEach((b) => {
-                const userVal = (ans.clozeAnswers?.[b.id] || '').trim().toLowerCase();
-                const validList = [b.answer, ...(b.acceptableAnswers || [])].map((v) =>
-                  v.trim().toLowerCase()
-                );
-                if (validList.includes(userVal)) {
-                  correctBlanks++;
-                }
-              });
-              const blankRatio = blanks.length > 0 ? correctBlanks / blanks.length : 0;
-              ans.score = blankRatio;
-              ans.isCorrect = blankRatio >= 0.8;
-              autoScore += blankRatio;
-            }
+            const result = evaluateExerciseAnswer(q, {
+              selectedOption: ans.selectedOption,
+              selectedOptionText: ans.selectedOptionText,
+              selectedBool: ans.selectedBool,
+              clozeInputs: ans.clozeAnswers,
+              subOptionAnswers: ans.subOptionAnswers,
+              subBoolAnswers: ans.subBoolAnswers,
+            });
+            ans.score = Math.round(result.ratio * 10) / 10;
+            ans.isCorrect = result.isCorrect;
+            autoScore += result.ratio;
           });
 
           player.totalScore = Math.round(autoScore * 10) / 10;
@@ -700,13 +624,11 @@ wss.on('connection', (ws: WebSocket) => {
 
 // Production vs Development Vite middleware
 async function setupServer() {
-  const distDir = fs.existsSync(path.resolve(__dirname, 'index.html'))
-    ? __dirname
-    : path.resolve(process.cwd(), 'dist');
-
+  const isBundledDist = path.basename(__dirname) === 'dist';
+  const distDir = isBundledDist ? __dirname : path.resolve(process.cwd(), 'dist');
   const isProduction =
     process.env.NODE_ENV === 'production' ||
-    (fs.existsSync(path.resolve(distDir, 'index.html')) && process.env.NODE_ENV !== 'development');
+    (isBundledDist && fs.existsSync(path.resolve(distDir, 'index.html')));
 
   if (isProduction) {
     app.use(express.static(distDir));
@@ -715,8 +637,77 @@ async function setupServer() {
     });
   } else {
     const { createServer: createViteServer } = await import('vite');
+    const isHmrDisabled = process.env.DISABLE_HMR === 'true';
+
+    if (isHmrDisabled) {
+      const NO_WS_VITE_CLIENT = `
+const sheetsMap = new Map();
+const linkSheetsMap = new Map();
+if ("document" in globalThis) {
+  document.querySelectorAll("style[data-vite-dev-id]").forEach((el) => {
+    sheetsMap.set(el.getAttribute("data-vite-dev-id"), el);
+  });
+  document.querySelectorAll('link[rel="stylesheet"][data-vite-dev-id]').forEach((el) => {
+    linkSheetsMap.set(el.getAttribute("data-vite-dev-id"), el);
+  });
+}
+export function updateStyle(id, content) {
+  if (linkSheetsMap.has(id)) return;
+  let style = sheetsMap.get(id);
+  if (!style) {
+    style = document.createElement("style");
+    style.setAttribute("type", "text/css");
+    style.setAttribute("data-vite-dev-id", id);
+    style.textContent = content;
+    document.head.appendChild(style);
+  } else if (style.textContent !== content) {
+    style.textContent = content;
+  }
+  sheetsMap.set(id, style);
+}
+export function removeStyle(id) {
+  if (linkSheetsMap.has(id)) {
+    document.querySelectorAll('link[rel="stylesheet"][data-vite-dev-id="' + CSS.escape(id) + '"]').forEach((el) => el.remove());
+    linkSheetsMap.delete(id);
+  }
+  const style = sheetsMap.get(id);
+  if (style) {
+    style.remove();
+    sheetsMap.delete(id);
+  }
+}
+export function createHotContext() {
+  return {
+    data: {},
+    accept() {},
+    acceptExports() {},
+    dispose() {},
+    prune() {},
+    decline() {},
+    invalidate() {},
+    on() {},
+    off() {},
+    send() {},
+  };
+}
+export function injectQuery(url, queryToInject) {
+  if (url[0] !== "." && url[0] !== "/") return url;
+  const pathname = url.replace(/[?#].*$/, "");
+  const { search, hash } = new URL(url, "http://vite.dev");
+  return pathname + "?" + queryToInject + (search ? "&" + search.slice(1) : "") + (hash || "");
+}
+export class ErrorOverlay extends HTMLElement {}
+`;
+      app.get('/@vite/client', (_req, res) => {
+        res.type('application/javascript').send(NO_WS_VITE_CLIENT);
+      });
+    }
+
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        ws: isHmrDisabled ? false : { server },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
